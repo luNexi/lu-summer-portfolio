@@ -1127,6 +1127,7 @@ function clearVoyageVisuals(){
     d.voyageAngleMix=0;
     d.voyageOpacity=1;
     d.el.style.opacity='';
+    d.el.style.visibility='';
   });
   miniBalls.forEach(b=>{
     b.voyageOpacity=1;
@@ -1170,16 +1171,26 @@ function stepVoyage(dt){
       b.voyageOpacity=1-clamp((p-0.40)/0.55,0,0.78);
     });
     voyage.wakeClock-=dt;
-    if(voyage.wakeClock<=0 && bearFloat && bearFloat.y<H+bearFloat.height*0.35){
+    if(voyage.wakeClock<=0 && bearFloat && !voyage.handoffFired && bearFloat.y<H+bearFloat.height*0.35){
       water.drop(bearFloat.x, bearFloat.y-bearFloat.height*0.22, bearFloat.size*0.36, 0.72);
       voyage.wakeClock=0.068;
+    }
+    // Atomic 1-bear handoff: the EXACT frame cover bear clears the bottom seam, hide it & pass baton to directory bear!
+    if(!voyage.handoffFired && bearFloat && (bearFloat.y>=H+bearFloat.height*0.50 || p>=1)){
+      voyage.handoffFired=true;
+      bearFloat.el.style.visibility='hidden';
+      if(voyage.onBearCleared) voyage.onBearCleared();
     }
     if(p>=1){
       voyage=null;
     }
   }else if(voyage.mode==='entering'){
-    const lead=voyage.lead??0.14;
-    const raw=clamp((voyage.elapsed-lead)/Math.max(0.24,voyage.dur-lead),0,1);
+    const envRaw=clamp(voyage.elapsed/voyage.envDur,0,1);
+    const envEase=1-Math.pow(1-envRaw,3);
+    if(voyage.bearLaunched){
+      voyage.bearElapsed+=dt;
+    }
+    const raw=voyage.bearLaunched?clamp(voyage.bearElapsed/voyage.bearDur,0,1):0;
     const easeOut=1-Math.pow(1-raw,3);
     // Hold exact straight-UP (+135deg) while crossing the bottom seam, then smoothly carve into resting pose!
     const carveT=clamp((raw-0.24)/0.72,0,1);
@@ -1188,58 +1199,59 @@ function stepVoyage(dt){
       const d=m.d;
       d.phase+=dt;
       if(d===bearFloat){
-        d.voyageTurbo=raw>0.01&&raw<0.66;
+        d.voyageTurbo=voyage.bearLaunched&&raw<0.66;
         d.x=lerp(m.sx,m.tx,easeOut);
         d.y=lerp(m.sy,m.ty,easeOut);
         d.voyageAngle=lerp(m.sa,m.ta,carveOut);
         d.voyageAngleMix=1-clamp((raw-0.82)/0.18,0,1);
         d.voyageOpacity=1;
       }else{
-        d.x=lerp(m.sx,m.tx,easeOut);
-        d.y=lerp(m.sy,m.ty,easeOut);
-        d.voyageAngle=lerp(m.sa,m.ta,easeOut);
-        d.voyageAngleMix=1-easeOut;
-        d.voyageOpacity=lerp(0.32,1,clamp(raw*1.65,0,1));
+        d.x=lerp(m.sx,m.tx,envEase);
+        d.y=lerp(m.sy,m.ty,envEase);
+        d.voyageAngle=lerp(m.sa,m.ta,envEase);
+        d.voyageAngleMix=1-envEase;
+        d.voyageOpacity=lerp(0.32,1,clamp(envRaw*1.65,0,1));
       }
     });
     voyage.miniMeta.forEach(m=>{
       const b=m.b;
       b.phase+=dt;
-      b.x=lerp(m.sx,m.tx,easeOut);
-      b.y=lerp(m.sy,m.ty,easeOut);
+      b.x=lerp(m.sx,m.tx,envEase);
+      b.y=lerp(m.sy,m.ty,envEase);
       b.angle+=b.spin*dt*1.5;
-      b.voyageOpacity=lerp(0.25,1,clamp(raw*1.7,0,1));
+      b.voyageOpacity=lerp(0.25,1,clamp(envRaw*1.7,0,1));
     });
     voyage.wakeClock-=dt;
-    if(voyage.wakeClock<=0 && bearFloat && raw>0.04 && raw<0.85){
+    if(voyage.wakeClock<=0 && bearFloat && voyage.bearLaunched && raw>0.04 && raw<0.85){
       water.drop(bearFloat.x, bearFloat.y+bearFloat.height*0.20, bearFloat.size*0.32, 0.54*(1-raw*0.4));
       voyage.wakeClock=0.085;
     }
-    if(!voyage.landSplash && raw>=0.84 && bearFloat){
+    if(!voyage.landSplash && voyage.bearLaunched && raw>=0.84 && bearFloat){
       voyage.landSplash=true;
       water.drop(bearFloat.x, bearFloat.y, bearFloat.size*0.48, 0.72);
     }
-    if(p>=1){
+    if(envRaw>=1 && voyage.bearLaunched && raw>=1){
       clearVoyageVisuals();
       floats.forEach(d=>{d.coasting=false;d.vx=0;d.vy=0;plan(d);});
     }
   }
 }
 
-function prepareExit(){
+function prepareExit(onBearCleared){
   if(!W||!H)layout();
   pool.classList.add('is-voyage-out');
   floats.forEach(d=>{
     d.over=false;d.keyFocus=false;d.grabbed=false;d.coasting=false;
     focusFloat(d);
   });
+  if(bearFloat) bearFloat.el.style.visibility='';
   const bearStartX=bearFloat?bearFloat.x:W*0.5;
   const bearMargin=bearFloat?bearFloat.size*0.65:110;
   const bearExitX=clamp(bearStartX,bearMargin,W-bearMargin);
   const dirs=[[-105,-118,-11],[-126,-52,-14],[102,-122,12],[128,-54,20]];
   const floatsMeta=floats.map((d,i)=>{
     if(d===bearFloat){
-      return {d,sx:d.x,sy:d.y,tx:bearExitX,ty:H+d.height*0.62,sa:d.angle||-4,dRot:0};
+      return {d,sx:d.x,sy:d.y,tx:bearExitX,ty:H+d.height*0.64,sa:d.angle||-4,dRot:0};
     }
     const v=dirs[i]||[0,-90,0];
     const scale=clamp(W/1440,0.62,1.15);
@@ -1253,22 +1265,19 @@ function prepareExit(){
   if(bearFloat){
     water.drop(bearFloat.x, bearFloat.y+bearFloat.height*0.08, bearFloat.size*0.56, 1.05);
   }
-  const dur=0.50;
-  voyage={mode:'exiting',elapsed:0,dur,wakeClock:0.03,floatsMeta,miniMeta,done:false};
+  const dur=0.40;
+  voyage={mode:'exiting',elapsed:0,dur,wakeClock:0.03,floatsMeta,miniMeta,handoffFired:false,onBearCleared:onBearCleared||null};
   poolVisible=true;
   start();
-  const curY=bearFloat?bearFloat.y:H*0.78;
-  const crossMs=Math.round(dur*clamp((H-curY)/Math.max(1,(H+(bearFloat?bearFloat.height*0.62:110))-curY),0.42,0.72)*1000);
   return {
     bearXRatio:bearExitX/Math.max(1,W),
-    crossMs,
     bearX:bearStartX,
-    bearY:curY,
+    bearY:bearFloat?bearFloat.y:H*0.78,
     bearSize:bearFloat?bearFloat.size:170
   };
 }
 
-function prepareReturn(fromBearXRatio, crossDelaySec){
+function prepareReturn(fromBearXRatio){
   if(!W||!H)layout();
   pool.classList.remove('is-voyage-out');
   const portrait=W/H<1.12;
@@ -1280,8 +1289,8 @@ function prepareReturn(fromBearXRatio, crossDelaySec){
     const hx=W*initial[i][0], hy=H*initial[i][1];
     const restAng=[3,-8,-6,-15,-4][i]||0;
     if(d===bearFloat){
-      // Exact straight-UP (+135deg CSS => -90deg heading) matching directory exit 100%!
-      return {d,sx:enterX,sy:H+d.height*0.48,tx:hx,ty:hy,sa:135,ta:restAng};
+      // Park completely below seam & hidden until directory bear finishes clearing its top edge!
+      return {d,sx:enterX,sy:H+d.height*0.56,tx:hx,ty:hy,sa:135,ta:restAng};
     }
     const v=dirs[i]||[0,-70,0];
     const scale=clamp(W/1440,0.62,1.15);
@@ -1294,12 +1303,24 @@ function prepareReturn(fromBearXRatio, crossDelaySec){
     const dy=-clamp(H*0.06,28,58);
     return {b,sx:hx+dx,sy:hy+dy,tx:hx,ty:hy};
   });
-  const lead=clamp(crossDelaySec??0.14,0.06,0.28);
-  voyage={mode:'entering',elapsed:0,lead,dur:lead+0.68,wakeClock:0.04,landSplash:false,floatsMeta,miniMeta,done:false};
+  // Strictly hide cover bear until directory bear has exited!
+  if(bearFloat) bearFloat.el.style.visibility='hidden';
+  voyage={mode:'entering',elapsed:0,envDur:0.74,bearLaunched:false,bearElapsed:0,bearDur:0.64,wakeClock:0.04,landSplash:false,floatsMeta,miniMeta};
   stepVoyage(0);
   floats.forEach(paint);
   miniBalls.forEach(paintMini);
   poolVisible=true;
+  start();
+}
+
+function launchReturnBear(){
+  if(!voyage||voyage.mode!=='entering'||voyage.bearLaunched)return;
+  voyage.bearLaunched=true;
+  voyage.bearElapsed=0;
+  if(bearFloat){
+    bearFloat.el.style.visibility='';
+    water.drop(bearFloat.x, Math.min(H-20, bearFloat.y), bearFloat.size*0.46, 0.78);
+  }
   start();
 }
 
@@ -1312,7 +1333,11 @@ function resetIdle(){
 window.__poolHero={
   prepareExit,
   prepareReturn,
-  finishExit:()=>{voyage=null;},
+  launchReturnBear,
+  finishExit:()=>{
+    if(bearFloat) bearFloat.el.style.visibility='hidden';
+    voyage=null;
+  },
   resetIdle,
   drop:(x,y,r,s)=>{if(moving)water.drop(x,y,r,s);},
   getBearState:()=>bearFloat?{x:bearFloat.x,y:bearFloat.y,size:bearFloat.size,angle:bearFloat.angle}:null
@@ -1370,7 +1395,12 @@ document.addEventListener('visibilitychange',()=>{
 if('IntersectionObserver' in window){
   new IntersectionObserver(entries=>{
     poolVisible=entries[0].isIntersecting;
-    if(poolVisible)start();
+    if(poolVisible){
+      if(!voyage&&!pool.classList.contains('is-voyage-out')&&bearFloat){
+        bearFloat.el.style.visibility='';
+      }
+      start();
+    }
   },{threshold:.02}).observe(pool);
 }
 window.addEventListener('poolreturn',()=>{

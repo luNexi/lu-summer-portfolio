@@ -48,7 +48,8 @@ const stationDefs=[
   },
   {
     id:'web', title:(typeof siteEntry!=='undefined'?siteEntry.title:'Web设计'),
-    url:(typeof siteEntry!=='undefined'?siteEntry.url:''), isExternal:true,
+    url:(typeof siteEntry!=='undefined'&&siteEntry.url?siteEntry.url:'#/website'),
+    isExternal:/^https?:\/\//i.test((typeof siteEntry!=='undefined'&&siteEntry.url)||''),
     img:'assets/island-web.png', aspect:962/776, scale:0.88,
     lx:0.84, ly:0.50, dockL:[-0.10, 0.05],
     px:0.75, py:0.56, dockP:[-0.15, 0.045]
@@ -482,6 +483,10 @@ function navigateToStation(st){
     return;
   }
   navLock=true;
+  if(!reduced.matches){
+    mapWater.drop(st.x,st.y,st.r*0.95,0.9);
+    spawnSplash(st.x,st.y,14,['#fffef6','#ccf8ff','#ffe566']);
+  }
   // Trigger detail.js's exact hash router via a synthetic anchor click so scroll history is preserved!
   const a=document.createElement('a');
   a.href=st.url;
@@ -489,7 +494,7 @@ function navigateToStation(st){
   dir.append(a);
   a.click();
   a.remove();
-  setTimeout(()=>{navLock=false;},450);
+  setTimeout(()=>{navLock=false;},460);
 }
 
 function dispatchBearTo(st){
@@ -622,9 +627,32 @@ function openPostcard(){
   postcardDlg.querySelectorAll('.postcard-copy').forEach(btn=>{
     btn.addEventListener('click',()=>copyTextValue(btn.dataset.copy||'', btn));
   });
+  let lockScrollY=dir.offsetTop;
+  const blockWheel=e=>{if(!e.ctrlKey){e.preventDefault();e.stopImmediatePropagation();}};
+  const blockTouch=e=>{e.preventDefault();e.stopImmediatePropagation();};
+  const blockKeys=e=>{
+    if((e.key==='ArrowUp'||e.key==='ArrowDown'||e.key==='PageUp'||e.key==='PageDown'||e.key==='Home'||e.key==='End'||e.key===' ')&&!e.target?.closest('button,a,input,textarea')){
+      e.preventDefault();e.stopImmediatePropagation();
+    }
+  };
+  const holdPos=()=>{
+    if(postcardDlg.open && Math.abs(window.scrollY-lockScrollY)>1){
+      window.scrollTo({top:lockScrollY,behavior:'instant'});
+    }
+  };
+
   postcardDlg.onclick=e=>{if(e.target===postcardDlg)postcardDlg.close();};
   postcardDlg.onclose=()=>{
-    if(!dir.hidden) dir.focus({preventScroll:true});
+    window.removeEventListener('wheel',blockWheel,true);
+    window.removeEventListener('touchmove',blockTouch,true);
+    window.removeEventListener('keydown',blockKeys,true);
+    window.removeEventListener('scroll',holdPos,true);
+    document.documentElement.classList.remove('postcard-open');
+    document.documentElement.style.paddingRight='';
+    if(!dir.hidden){
+      window.scrollTo({top:dir.offsetTop,behavior:'instant'});
+      dir.focus({preventScroll:true});
+    }
   };
 
   if(bottle.active){
@@ -633,7 +661,18 @@ function openPostcard(){
   }
   keys.up=keys.down=keys.left=keys.right=false;
   holdingWater=false; steerTarget=null;
-  if(!postcardDlg.open) postcardDlg.showModal();
+  if(!postcardDlg.open){
+    const sbw=window.innerWidth-document.documentElement.clientWidth;
+    lockScrollY=dir.offsetTop;
+    document.documentElement.classList.add('postcard-open');
+    if(sbw>0) document.documentElement.style.paddingRight=sbw+'px';
+    window.scrollTo({top:lockScrollY,behavior:'instant'});
+    window.addEventListener('wheel',blockWheel,{capture:true,passive:false});
+    window.addEventListener('touchmove',blockTouch,{capture:true,passive:false});
+    window.addEventListener('keydown',blockKeys,true);
+    window.addEventListener('scroll',holdPos,true);
+    postcardDlg.showModal();
+  }
 }
 
 function pickBottleSpot(){
@@ -880,31 +919,33 @@ function drawFX(){
   fxCtx.setTransform(dpr,0,0,dpr,0,0);
   fxCtx.clearRect(0,0,W,H);
 
-  // A few tapered water glints follow the board, including when it rests.
-  fxCtx.save();
-  fxCtx.translate(bear.x,bear.y);
-  fxCtx.rotate(bear.heading);
-  fxCtx.scale(bear.size,bear.size);
-  fxCtx.fillStyle='rgba(255,255,250,.94)';
-  for(const side of [1,-1]){
-    const drift=.014*Math.sin(t*2.8+side);
+  // A few tapered water glints follow the board (hidden whenever directory bear is hidden!).
+  if(bearHost.style.visibility!=='hidden'){
     fxCtx.save();
-    fxCtx.scale(1,side);
-    fxCtx.translate(0,drift);
-    fxCtx.beginPath();
-    fxCtx.moveTo(.21,.242);
-    fxCtx.quadraticCurveTo(.38,.22,.53,.132);
-    fxCtx.quadraticCurveTo(.43,.214,.21,.242);
-    fxCtx.moveTo(-.42,.20);
-    fxCtx.quadraticCurveTo(-.73,.16,-.76,.29);
-    fxCtx.quadraticCurveTo(-.66,.20,-.42,.20);
-    fxCtx.moveTo(-.54,.162);
-    fxCtx.quadraticCurveTo(-.76,.13,-.83,.19);
-    fxCtx.quadraticCurveTo(-.74,.16,-.54,.162);
-    fxCtx.fill();
+    fxCtx.translate(bear.x,bear.y);
+    fxCtx.rotate(bear.heading);
+    fxCtx.scale(bear.size,bear.size);
+    fxCtx.fillStyle='rgba(255,255,250,.94)';
+    for(const side of [1,-1]){
+      const drift=.014*Math.sin(t*2.8+side);
+      fxCtx.save();
+      fxCtx.scale(1,side);
+      fxCtx.translate(0,drift);
+      fxCtx.beginPath();
+      fxCtx.moveTo(.21,.242);
+      fxCtx.quadraticCurveTo(.38,.22,.53,.132);
+      fxCtx.quadraticCurveTo(.43,.214,.21,.242);
+      fxCtx.moveTo(-.42,.20);
+      fxCtx.quadraticCurveTo(-.73,.16,-.76,.29);
+      fxCtx.quadraticCurveTo(-.66,.20,-.42,.20);
+      fxCtx.moveTo(-.54,.162);
+      fxCtx.quadraticCurveTo(-.76,.13,-.83,.19);
+      fxCtx.quadraticCurveTo(-.74,.16,-.54,.162);
+      fxCtx.fill();
+      fxCtx.restore();
+    }
     fxCtx.restore();
   }
-  fxCtx.restore();
 
   // 1. Concentric glowing water rings around hovered / targeted / nearby islands
   islands.forEach(st=>{
@@ -1096,6 +1137,12 @@ function updateGame(dt){
       bear.vy=(bear.y-prevY)/Math.max(dt,0.016);
       isTurbo=true;
       bear.heading=normAngle(bear.heading+normAngle(mapVoyage.endHeading-bear.heading)*clamp(dt*15,0,1));
+      // Atomic 1-bear handoff: the EXACT frame directory bear clears the top seam, hide it & launch cover bear!
+      if(!mapVoyage.handoffFired && (bear.y<=-bear.size*0.50 || p>=1)){
+        mapVoyage.handoffFired=true;
+        bearHost.style.visibility='hidden';
+        if(mapVoyage.onBearCleared) mapVoyage.onBearCleared();
+      }
       if(p>=1){
         bear.vx=0; bear.vy=0;
         mapVoyage=null;
@@ -1587,13 +1634,15 @@ function prepareEntrance(fromBearXRatio){
   const home=getBearHome();
   const bearMargin=bear.size*0.65;
   const startX=clamp((fromBearXRatio??0.50)*W, bearMargin, W-bearMargin);
-  const startY=-bear.size*0.42;
+  const startY=-bear.size*0.56;
   // Exact straight-DOWN (+90deg => -45deg CSS) matching cover bear dive 100%!
+  // Keep directory bear strictly hidden until cover bear has cleared the seam!
+  bearHost.style.visibility='hidden';
   const startHeading=Math.PI/2;
   bear.x=startX; bear.y=startY; bear.vx=0; bear.vy=0;
   bear.heading=startHeading;
   mapVoyage={
-    mode:'hold', elapsed:0, dur:0.68,
+    mode:'hold', elapsed:0, dur:0.66,
     sx:startX, sy:startY, tx:home.x, ty:home.y,
     startHeading, endHeading:Math.PI*0.75,
     arc:(startX>home.x?1:-1)*clamp(W*0.022,12,26),
@@ -1605,6 +1654,7 @@ function prepareEntrance(fromBearXRatio){
 
 function launchBearIn(){
   if(!mapVoyage||mapVoyage.mode!=='hold')return;
+  bearHost.style.visibility='';
   mapVoyage.mode='enter';
   mapVoyage.elapsed=0;
   bearRig.triggerBounce(0.95);
@@ -1634,7 +1684,7 @@ function revealIslandsWithRipples(){
   });
 }
 
-function prepareExitToPool(){
+function prepareExitToPool(onBearCleared){
   clearRevealTimers();
   topEdgePush=0;
   keys.up=keys.down=keys.left=keys.right=false;
@@ -1642,25 +1692,26 @@ function prepareExitToPool(){
   if(nearIsland){nearIsland.el.classList.remove('is-near');nearIsland=null;}
   islands.forEach(is=>is.el.classList.remove('is-target','is-arrived'));
   if(!W||!H)layout();
+  bearHost.style.visibility='';
   dir.classList.add('is-exiting-up');
   const bearMargin=bear.size*0.65;
   const exitX=clamp(bear.x, bearMargin, W-bearMargin);
   const targetY=-bear.size*0.62;
   const distToTop=Math.max(80, bear.y-targetY);
-  const dur=clamp(distToTop/1050, 0.28, 0.46);
-  const crossMs=Math.round(dur*clamp(bear.y/Math.max(1,bear.y-targetY),0.18,0.68)*1000);
+  const dur=clamp(distToTop/1120, 0.24, 0.40);
   mapVoyage={
     mode:'exit', elapsed:0, dur,
     sx:bear.x, sy:bear.y, tx:exitX, ty:targetY,
     startHeading:bear.heading, endHeading:-Math.PI/2,
-    arc:0, landSplash:false
+    arc:0, landSplash:false,
+    handoffFired:false, onBearCleared:onBearCleared||null
   };
   bearRig.triggerBounce(1.0);
   mapWater.drop(bear.x, bear.y, bear.size*0.55, 0.92);
   spawnSplash(bear.x, bear.y, 10, ['#fffef6','#d8faff']);
   mapVisible=true;
   startLoop();
-  return {bearXRatio:exitX/Math.max(1,W), crossMs};
+  return {bearXRatio:exitX/Math.max(1,W)};
 }
 
 function resetRevealed(){
@@ -1669,6 +1720,7 @@ function resetRevealed(){
   topEdgePush=0;
   dirEnteredAt=performance.now();
   mapVoyage=null;
+  bearHost.style.visibility='';
   dir.classList.remove('is-voyaging','is-exiting-up');
   dir.classList.add('is-revealed');
   hasSteered=false;
@@ -1682,7 +1734,28 @@ window.__dirMap={
   revealIslandsWithRipples,
   prepareExitToPool,
   resetRevealed,
-  finishExit:()=>{mapVoyage=null;dir.classList.remove('is-exiting-up');},
+  finishExit:()=>{
+    bearHost.style.visibility='hidden';
+    mapVoyage=null;
+    dir.classList.remove('is-exiting-up');
+  },
+  getStationPoint:id=>{
+    const key=id==='website'?'web':id;
+    const st=islands.find(s=>s.id===key);
+    if(!st)return {x:window.innerWidth*0.5,y:window.innerHeight*0.5};
+    const r=st.el.getBoundingClientRect();
+    if(r.width>0&&r.height>0){
+      return {x:r.left+r.width*0.5,y:r.top+r.height*0.5};
+    }
+    return {x:st.x||window.innerWidth*0.5,y:st.y||window.innerHeight*0.5};
+  },
+  splashAt:id=>{
+    const key=id==='website'?'web':id;
+    const st=islands.find(s=>s.id===key);
+    if(!st||reduced.matches)return;
+    mapWater.drop(st.x,st.y,st.r*0.9,0.72);
+    spawnSplash(st.x,st.y,10,['#fffef6','#ccf8ff','#ffe566']);
+  },
   drop:(x,y,r,s)=>{if(!reduced.matches)mapWater.drop(x,y,r,s);}
 };
 
@@ -1693,6 +1766,7 @@ if('IntersectionObserver' in window){
     if(mapVisible){
       ensureDirectoryAssets();
       if(!dir.classList.contains('is-voyaging')&&!dir.classList.contains('is-exiting-up')){
+        if(!mapVoyage) bearHost.style.visibility='';
         dir.classList.add('is-revealed');
       }
       layout();
@@ -1702,6 +1776,7 @@ if('IntersectionObserver' in window){
 }else{
   mapVisible=true;
   ensureDirectoryAssets();
+  bearHost.style.visibility='';
   dir.classList.add('is-revealed');
 }
 // Warm directory ocean & 5 lightweight islands silently AFTER cover finishes loading!
@@ -1712,14 +1787,18 @@ const warmDir=()=>{
 if(document.readyState==='complete')warmDir();
 else window.addEventListener('load',()=>setTimeout(warmDir,350),{once:true});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)startLoop();});
-window.addEventListener('poolreturn',()=>{
+window.addEventListener('poolreturn',e=>{
   clearRevealTimers();
   mapVoyage=null;
   autoTarget=null; steerTarget=null; navLock=false;
   dir.classList.remove('is-voyaging','is-exiting-up');
-  if(window.scrollY>window.innerHeight*0.4){
+  const ry=typeof e.detail?.y==='number'?e.detail.y:window.scrollY;
+  if(ry>window.innerHeight*0.4){
     ensureDirectoryAssets();
+    bearHost.style.visibility='';
     dir.classList.add('is-revealed');
+    dirEnteredAt=performance.now();
+    topEdgePush=0;
   }
   islands.forEach(is=>is.el.classList.remove('is-target','is-arrived'));
   layout(); startLoop();

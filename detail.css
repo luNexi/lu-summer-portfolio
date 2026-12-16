@@ -3,7 +3,7 @@ html.reading,.reading body{height:100%;overflow:hidden;scroll-behavior:auto}
 #detail{
   --rail:clamp(90px,7.35vw,124px);
   --edge:clamp(22px,3.9vmin,60px);
-  position:fixed;inset:0;width:100%;height:100dvh;
+  position:fixed;inset:0;z-index:40;width:100%;height:100dvh;
   background:#4edef0 url("assets/wide.jpg") center / 100% 100% no-repeat;
   padding: max(var(--edge),env(safe-area-inset-top)) max(var(--edge),env(safe-area-inset-right))
     max(var(--edge),env(safe-area-inset-bottom)) calc(var(--rail) + env(safe-area-inset-left))
@@ -53,6 +53,26 @@ html.reading,.reading body{height:100%;overflow:hidden;scroll-behavior:auto}
   .modules a:not([aria-current]):hover .wake{opacity:.7}
   .homeLink:hover,.utilities button:hover{background:#0059b997}
 }
+.rail-tip{
+  position:fixed;z-index:20;pointer-events:none;
+  left:0;top:0;
+  padding:7px 14px;border-radius:999px;
+  background:rgba(255,253,245,.97);
+  border:2.5px solid #3a3854;
+  color:#115c9f;font-size:.9rem;font-weight:800;letter-spacing:.03em;line-height:1.2;
+  white-space:nowrap;
+  box-shadow:2px 4px 0 rgba(10,118,206,.34),0 8px 20px rgba(4,62,128,.2);
+  opacity:0;
+  transform:translate(-8px,-50%) scale(.92);
+  transition:opacity .15s ease,transform .22s cubic-bezier(.34,1.56,.64,1);
+}
+.rail-tip.is-show{
+  opacity:1;
+  transform:translate(0,-50%) scale(1);
+}
+@media(prefers-reduced-motion:reduce){
+  .rail-tip{transition:none}
+}
 @media(max-width:760px){
   #detail{--rail:50px;--edge:clamp(9px,2.6vw,16px)}
   .rail{--diameter:48px}
@@ -91,4 +111,63 @@ html:has(#lightbox[open]){overflow:hidden}
   position:absolute;top:max(16px,env(safe-area-inset-top));right:20px;
   width:42px;height:42px;display:grid;place-items:center;
   background:#1b212bbd;backdrop-filter:blur(12px);border-radius:50%
+}
+
+/* ========== Clean Shared-Ocean Spatial Sheet Transition ========== */
+#detail.is-sheet-in{
+  animation:detail-bg-in .28s ease-out both;
+}
+#detail.is-sheet-in .sequence{
+  animation:detail-sheet-in .42s cubic-bezier(.16,1,.3,1) both;
+  will-change:transform,opacity;
+}
+#detail.is-sheet-in .rail{
+  animation:detail-rail-in .36s cubic-bezier(.16,1,.3,1) both;
+  will-change:transform,opacity;
+}
+#detail.is-sheet-out{
+  pointer-events:none;
+  opacity:0;
+  transition:opacity .28s ease-out;
+  will-change:opacity;
+}
+#detail.is-sheet-out .sequence{
+  transform:translateY(22px) scale(.982);
+  opacity:0;
+  transition:transform .28s cubic-bezier(.4,0,1,1),opacity .24s ease-out;
+  will-change:transform,opacity;
+}
+#detail.is-sheet-out .rail{
+  transform:translateX(-12px);
+  opacity:0;
+  transition:transform .24s ease-out,opacity .22s ease-out;
+}
+#detail.is-sheet-out .rail-tip{display:none}
+#detail.is-switching .sequence{
+  animation:detail-seq-switch .24s cubic-bezier(.16,1,.3,1) both;
+}
+@keyframes detail-bg-in{
+  0%{opacity:0}
+  100%{opacity:1}
+}
+@keyframes detail-sheet-in{
+  0%{opacity:0;transform:translateY(28px) scale(.978)}
+  100%{opacity:1;transform:none}
+}
+@keyframes detail-rail-in{
+  0%{opacity:0;transform:translateX(-14px)}
+  100%{opacity:1;transform:none}
+}
+@keyframes detail-seq-switch{
+  0%{opacity:0;transform:translateY(10px)}
+  100%{opacity:1;transform:none}
+}
+@media(prefers-reduced-motion:reduce){
+  #detail.is-sheet-in,
+  #detail.is-sheet-in .sequence,
+  #detail.is-sheet-in .rail,
+  #detail.is-sheet-out,
+  #detail.is-sheet-out .sequence,
+  #detail.is-sheet-out .rail,
+  #detail.is-switching .sequence{animation:none!important;transition:none!important}
 }

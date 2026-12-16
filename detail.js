@@ -2,6 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const chapters=[...projects].sort((a,b)=>a.dirOrder-b.dirOrder);
+const allChapters=(typeof siteEntry!=='undefined'&&works[siteEntry.id])?[...chapters,siteEntry]:chapters;
 const page=$('detail'), viewer=$('lightbox'), box=viewer.querySelector('.viewport');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const homeTitle=document.title;
@@ -20,25 +21,60 @@ function render(p,idx,restore){
   page.innerHTML=`
     <img class="detail-palm" src="assets/palm-tree.png" alt="" aria-hidden="true" draggable="false">
     <aside class="rail">
-      <a href="#/pool" class="homeLink" aria-label="返回泳池">${back}</a>
+      <a href="#/directory" class="homeLink" aria-label="返回作品目录" data-tip="返回目录" style="--ri:0">${back}</a>
       <nav class="modules" aria-label="切换作品模块">
-        ${chapters.map(c=>`
-          <a href="${c.url}" aria-label="${c.title}"${c===p?' aria-current="page"':''}>
+        ${chapters.map((c,ci)=>`
+          <a href="${c.url}" aria-label="${c.title}" data-tip="${safe(c.title)}" style="--ri:${ci+1}"${c===p?' aria-current="page"':''}>
             <div class="swimIcon">${wake}<img src="${c.image}" alt=""></div>
           </a>`).join('')}
         ${typeof siteEntry!=='undefined'?`
-          <a class="site-link" href="${siteEntry.url||'#'}"${/^https?:\/\//i.test(siteEntry.url||'')?' target="_blank" rel="noopener noreferrer"':''} aria-label="${siteEntry.title}" title="${siteEntry.title}">
+          <a class="site-link" href="${siteEntry.url||'#'}"${/^https?:\/\//i.test(siteEntry.url||'')?' target="_blank" rel="noopener noreferrer"':''} aria-label="${siteEntry.title}" data-tip="${safe(siteEntry.title)}" style="--ri:${chapters.length+1}"${siteEntry===p?' aria-current="page"':''}>
             <div class="swimIcon">${wake}<img src="${siteEntry.image}" alt=""></div>
           </a>`:''}
       </nav>
-      <div class="utilities"><button id="top" aria-label="回到顶部">${up}</button></div>
+      <div class="utilities"><button id="top" aria-label="回到顶部" data-tip="回到顶部">${up}</button></div>
     </aside>
+    <div class="rail-tip" aria-hidden="true"></div>
     <article class="sequence" aria-label="${p.title}" tabindex="0">
       ${groups.map((g,i)=>`
         <section aria-label="${safe(g.name)}">
-          ${g.boards.map((b,j)=>`<button class="art" type="button" aria-label="放大查看${safe(b.title)}"><img src="${b.src}" alt="${safe(g.name+' · '+b.title)}" width="1920" height="${b.height}" loading="${i===idx&&j<2?'eager':'lazy'}" draggable="false"></button>`).join('')}
+          ${g.boards.map((b,j)=>`<button class="art" type="button" aria-label="放大查看${safe(b.title)}"><img src="${b.src}" alt="${safe(g.name+' · '+b.title)}" width="1920" height="${b.height}" loading="${i===idx&&j<2?'eager':'lazy'}" decoding="async" draggable="false"></button>`).join('')}
         </section>`).join('')}
     </article>`;
+  const rail=page.querySelector('.rail');
+  const tip=page.querySelector('.rail-tip');
+  let tipEl=null;
+  const placeTip=el=>{
+    if(!el||!tip)return;
+    const icon=el.querySelector('.swimIcon');
+    const ir=(icon||el).getBoundingClientRect();
+    tip.textContent=el.dataset.tip||'';
+    tip.style.left=Math.round(ir.right+(icon?6:12))+'px';
+    tip.style.top=Math.round(ir.top+ir.height/2)+'px';
+    tip.classList.add('is-show');
+  };
+  const hideTip=()=>{tipEl=null;if(tip)tip.classList.remove('is-show');};
+  rail.addEventListener('pointerover',e=>{
+    if(e.pointerType==='touch')return;
+    const t=e.target.closest('[data-tip]');
+    if(!t||t===tipEl)return;
+    tipEl=t;
+    placeTip(t);
+  });
+  rail.addEventListener('pointerout',e=>{
+    if(!tipEl)return;
+    const rel=e.relatedTarget;
+    if(rel&&tipEl.contains(rel))return;
+    const next=rel&&rel.closest?.('[data-tip]');
+    if(next&&rail.contains(next))return;
+    hideTip();
+  });
+  rail.addEventListener('focusin',e=>{
+    const t=e.target.closest('[data-tip]');
+    if(t&&t.matches(':focus-visible')){tipEl=t;placeTip(t);}
+  });
+  rail.addEventListener('focusout',()=>hideTip());
+  rail.addEventListener('scroll',()=>{if(tipEl)placeTip(tipEl);},{passive:true});
   const strip=page.querySelector('.sequence');
   strip.focus({preventScroll:true});
   strip.scrollTop=restore??strip.children[idx].offsetTop;
@@ -46,7 +82,8 @@ function render(p,idx,restore){
   syncTop();
 }
 function syncTop(){
-  if(!page.hidden)$('top').hidden=page.querySelector('.sequence').scrollTop<160;
+  const topBtn=$('top'), seq=page.querySelector('.sequence');
+  if(!page.hidden&&topBtn&&seq)topBtn.hidden=seq.scrollTop<160;
 }
 
 page.addEventListener('click',e=>{
@@ -101,34 +138,107 @@ viewer.onclose=()=>{drag=null;box.replaceChildren()};
 
 history.scrollRestoration='manual';
 const path=()=>location.hash.slice(2).split('/');
-function route(restore){
+let activeModuleId=null;
+let transToken=0, transTimer=0, transRaf=0;
+
+function clearTransition(){
+  clearTimeout(transTimer);
+  cancelAnimationFrame(transRaf);
+  page.classList.remove('is-sheet-in','is-sheet-out','is-switching');
+  const dir=$('directory');
+  if(dir)dir.classList.remove('is-sheet-out','is-sheet-return-from','is-sheet-return-to');
+}
+
+function route(restore,isInit=false){
   if(viewer.open)viewer.close();
   const pc=$('postcard-dialog');if(pc&&pc.open)pc.close();
+  const prevId=activeModuleId;
+  const wasOpen=!!prevId;
+  clearTransition();
+  const token=++transToken;
+
   const [id,part]=path();
-  const p=chapters.find(c=>c.id===id);
+  const p=allChapters.find(c=>c.id===id);
   const idx=p&&works[p.id][Number(part)-1]?Number(part)-1:0;
-  $('pool').hidden=!!p;
-  const dir=$('directory');if(dir)dir.hidden=!!p;
-  page.hidden=!p;
-  document.documentElement.classList.toggle('reading',!!p);
+  const pool=$('pool'), dir=$('directory');
+
   if(p){
+    activeModuleId=p.id;
+    const fromDir=!isInit&&!wasOpen&&!reduced.matches&&dir&&!dir.hidden&&window.scrollY>(dir.offsetTop||window.innerHeight)*0.45;
+    if(fromDir){
+      dir.classList.add('is-sheet-out');
+      page.hidden=false;
+      page.classList.add('is-sheet-in');
+      render(p,idx,restore);
+      transTimer=setTimeout(()=>{
+        if(token!==transToken)return;
+        clearTransition();
+        pool.hidden=true;
+        dir.hidden=true;
+        document.documentElement.classList.add('reading');
+        const seq=page.querySelector('.sequence');
+        if(seq)seq.focus({preventScroll:true});
+      },430);
+      return;
+    }
+
+    pool.hidden=true;
+    if(dir)dir.hidden=true;
+    page.hidden=false;
+    document.documentElement.classList.add('reading');
     render(p,idx,restore);
-  }else{
-    document.title=homeTitle;
-    page.replaceChildren();
-    jump(restore??0);
-    window.dispatchEvent(new CustomEvent('poolreturn',{detail:{y:restore??0}}));
+    if(wasOpen&&!reduced.matches){
+      page.classList.add('is-switching');
+      transTimer=setTimeout(()=>{
+        if(token===transToken)page.classList.remove('is-switching');
+      },250);
+    }
+    return;
   }
+
+  activeModuleId=null;
+  document.title=homeTitle;
+  const dirTop=(dir&&!dir.hidden?dir.offsetTop:0)||window.innerHeight;
+  const targetY=typeof restore==='number'?restore:(id==='directory'?dirTop:0);
+  const toDir=!isInit&&wasOpen&&!reduced.matches&&dir&&(id==='directory'||targetY>dirTop*0.45)&&!page.hidden;
+
+  document.documentElement.classList.remove('reading');
+  pool.hidden=false;
+  if(dir)dir.hidden=false;
+  const y=typeof restore==='number'?restore:(id==='directory'?(dir?dir.offsetTop:window.innerHeight):0);
+  jump(y);
+  window.dispatchEvent(new CustomEvent('poolreturn',{detail:{y}}));
+
+  if(toDir){
+    dir.classList.add('is-sheet-return-from');
+    void dir.offsetWidth;
+    transRaf=requestAnimationFrame(()=>{
+      if(token!==transToken)return;
+      dir.classList.remove('is-sheet-return-from');
+      dir.classList.add('is-sheet-return-to');
+      page.classList.add('is-sheet-out');
+    });
+    transTimer=setTimeout(()=>{
+      if(token!==transToken)return;
+      page.hidden=true;
+      page.replaceChildren();
+      clearTransition();
+    },360);
+    return;
+  }
+
+  page.hidden=true;
+  page.replaceChildren();
 }
 document.addEventListener('click',e=>{
   const link=e.target.closest('a[href^="#/"]');
   if(!link||e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;
   e.preventDefault();
-  const curY=page.hidden?window.scrollY:(page.querySelector('.sequence')?.scrollTop??0);
+  const curY=!activeModuleId?window.scrollY:(page.querySelector('.sequence')?.scrollTop??0);
   history.replaceState({y:curY},'',location.href);
   if(location.hash!==link.hash)history.pushState({},'',link.hash);
   route();
 });
 window.addEventListener('popstate',e=>route(e.state?.y));
-if(location.hash.startsWith('#/'))route();
+if(location.hash.startsWith('#/'))route(undefined,true);
 })();

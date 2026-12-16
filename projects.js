@@ -61,12 +61,12 @@ const projects = [
   }
 ];
 
-// 冲浪板：Web设计 / 官网入口配置（把你的官网完整网址填入 url，例如 'https://example.com' 即可直接跳转）
+// 冲浪板：Web设计模块配置（默认指向站内作品页 '#/website'；如需改为外部官网链接，填完整 https://... 即可）
 const siteEntry = {
   id: 'website',
   title: 'Web设计',
   subtitle: 'WEB DESIGN',
-  url: '',
+  url: '#/website',
   kind: 'surfboard',
   accent: '#ff7355',
   image: 'assets/surfboard.png',

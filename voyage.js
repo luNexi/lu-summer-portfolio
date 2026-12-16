@@ -38,6 +38,8 @@ let edgeRippleAt=0;
 
 function isHomeMode(){
   if(document.documentElement.classList.contains('reading'))return false;
+  const det=document.getElementById('detail');
+  if(det&&!det.hidden)return false;
   if(viewer&&viewer.open)return false;
   if(postcard&&postcard.open)return false;
   if(pool.hidden||dir.hidden)return false;
@@ -239,35 +241,50 @@ function go(targetIdx, opts={}){
 
   let bearXRatio=0.48;
   const timers=[];
+  let anim=null;
 
   if(goingDown){
     if(scrollCue){scrollCue.blur();scrollCue.classList.add('is-hidden');}
     dir.focus({preventScroll:true});
-    let crossMs=310;
+    let handedOff=false;
+    const handoffDown=()=>{
+      if(handedOff||(anim&&activeAnim!==anim))return;
+      handedOff=true;
+      if(window.__poolHero)window.__poolHero.finishExit();
+      if(window.__dirMap)window.__dirMap.launchBearIn();
+      timers.push(setTimeout(()=>{if(window.__dirMap)window.__dirMap.revealIslandsWithRipples();},60));
+    };
     if(!quick && window.__poolHero){
-      const info=window.__poolHero.prepareExit();
+      const info=window.__poolHero.prepareExit(handoffDown);
       if(info&&typeof info.bearXRatio==='number')bearXRatio=info.bearXRatio;
-      if(info&&typeof info.crossMs==='number')crossMs=info.crossMs;
     }
     if(window.__dirMap){
       if(!quick){
         window.__dirMap.prepareEntrance(bearXRatio);
-        timers.push(setTimeout(()=>{if(window.__dirMap)window.__dirMap.launchBearIn();},clamp(crossMs,220,420)));
-        timers.push(setTimeout(()=>{if(window.__dirMap)window.__dirMap.revealIslandsWithRipples();},clamp(crossMs+75,300,500)));
+        timers.push(setTimeout(handoffDown, 440));
       }else{
         window.__dirMap.resetRevealed();
       }
     }
   }else{
-    let crossMs=140;
+    let handedOff=false;
+    const handoffUp=()=>{
+      if(handedOff||(anim&&activeAnim!==anim))return;
+      handedOff=true;
+      if(window.__dirMap)window.__dirMap.finishExit();
+      if(window.__poolHero)window.__poolHero.launchReturnBear();
+    };
     if(!quick && window.__dirMap){
-      const info=window.__dirMap.prepareExitToPool();
+      const info=window.__dirMap.prepareExitToPool(handoffUp);
       if(info&&typeof info.bearXRatio==='number')bearXRatio=info.bearXRatio;
-      if(info&&typeof info.crossMs==='number')crossMs=info.crossMs;
     }
     if(window.__poolHero){
-      if(!quick)window.__poolHero.prepareReturn(bearXRatio, crossMs*0.001);
-      else window.__poolHero.resetIdle();
+      if(!quick){
+        window.__poolHero.prepareReturn(bearXRatio);
+        timers.push(setTimeout(handoffUp, 440));
+      }else{
+        window.__poolHero.resetIdle();
+      }
     }
   }
 
@@ -276,7 +293,7 @@ function go(targetIdx, opts={}){
   const fxDur=camDelay+camDur+120;
   const startAt=performance.now();
 
-  const anim={
+  anim={
     target, goingDown, bearXRatio,
     startY, endY, startAt, lastAt:startAt,
     camDelay, camDur, fxDur,
@@ -333,6 +350,10 @@ let cooldownDir=0;
 let cooldownUntil=0;
 
 function onWheel(e){
+  if(postcard&&postcard.open){
+    if(!e.ctrlKey) e.preventDefault();
+    return;
+  }
   if(!isHomeMode())return;
   if(e.ctrlKey)return; // Allow browser pinch-to-zoom!
   if(Math.abs(e.deltaX)>Math.abs(e.deltaY)*1.45)return;
@@ -428,8 +449,18 @@ window.addEventListener('touchend',e=>{
   else if(scr===1&&dy>0)go(0);
 },{passive:true});
 
+window.addEventListener('touchmove',e=>{
+  if(postcard&&postcard.open) e.preventDefault();
+},{passive:false});
+
 // ========== Keyboard Full-Screen Navigation (Zero Conflict With Bear Arrow/WASD Controls) ==========
 window.addEventListener('keydown',e=>{
+  if(postcard&&postcard.open){
+    if((e.key==='ArrowUp'||e.key==='ArrowDown'||e.key==='PageUp'||e.key==='PageDown'||e.key==='Home'||e.key==='End'||e.key===' ')&&!e.target?.closest('button,a,input,textarea')){
+      e.preventDefault();
+    }
+    return;
+  }
   if(!isHomeMode()||activeAnim)return;
   if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'))return;
   if(currentScreen===0){
@@ -480,7 +511,13 @@ window.addEventListener('poolreturn',e=>{
   lastAnimEndAt=performance.now();
   window.scrollTo({top:screenTop(currentScreen),behavior:'instant'});
   if(scrollCue)scrollCue.classList.toggle('is-hidden',currentScreen===1);
-  if(currentScreen===1)dir.focus({preventScroll:true});
+  if(currentScreen===1){
+    if(window.__poolHero)window.__poolHero.finishExit();
+    dir.focus({preventScroll:true});
+  }else{
+    if(window.__dirMap)window.__dirMap.finishExit();
+    if(window.__poolHero)window.__poolHero.resetIdle();
+  }
 });
 
 window.__luVoyage={
