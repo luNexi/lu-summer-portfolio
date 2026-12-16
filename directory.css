@@ -502,16 +502,16 @@
   padding-right:40px;margin-bottom:16px;
 }
 .postcard-avatar{
-  position:relative;flex:0 0 68px;width:68px;height:68px;
+  position:relative;flex:0 0 70px;width:70px;height:70px;
   border-radius:20px;
-  background:radial-gradient(circle at 32% 28%,#84eaff 0%,#2cc0ee 100%);
+  background:radial-gradient(circle at 32% 28%,#9bf0ff 0%,#35c7f2 100%);
   border:2.5px solid #3a3854;
   box-shadow:2px 4px 0 rgba(10,118,206,.26);
   display:grid;place-items:center;overflow:hidden;
 }
 .postcard-avatar img{
-  width:92%;height:92%;object-fit:contain;
-  transform:rotate(-8deg);
+  width:90%;height:90%;object-fit:contain;
+  transform:translateY(2px);
 }
 .postcard-meta{min-width:0}
 .postcard-badge{
@@ -523,36 +523,29 @@
   margin-bottom:6px;
 }
 .postcard-title{
-  margin:0;font-size:clamp(1.22rem,2.4vw,1.46rem);
+  margin:0;font-size:clamp(1.24rem,2.4vw,1.48rem);
   font-weight:900;line-height:1.22;color:#115c9f;letter-spacing:.02em;
 }
-.postcard-stamp{
-  position:absolute;top:24px;right:62px;
-  width:56px;height:56px;opacity:.85;
-  pointer-events:none;
-  transform:rotate(12deg);
-}
-
-.postcard-note{
+.postcard-note-wrap{
   position:relative;
-  margin:0 0 16px;padding:14px 16px;
+  margin:0 0 20px;
+}
+.postcard-note{
+  position:relative;z-index:1;
+  margin:0;padding:16px 20px;
   border-radius:16px;
   background:linear-gradient(180deg,#fff9e6 0%,#fffdf4 100%);
   border:2px dashed rgba(58,56,84,.36);
-  color:#383654;font-size:.96rem;line-height:1.68;font-weight:600;
+  color:#383654;font-size:.97rem;line-height:1.72;font-weight:600;
 }
-.postcard-role-row{
-  display:flex;flex-wrap:wrap;align-items:center;gap:6px;
-  margin-bottom:16px;
-}
-.postcard-role{
-  font-size:.86rem;font-weight:800;color:#115c9f;margin-right:2px;
-}
-.postcard-tag{
-  padding:3px 9px;border-radius:999px;
-  background:#e8f9ff;color:#1168b5;
-  border:1.5px solid rgba(17,104,181,.24);
-  font-size:.76rem;font-weight:700;
+.postcard-stamp{
+  position:absolute;z-index:2;
+  right:10px;bottom:-22px;
+  width:108px;height:108px;
+  opacity:.28;
+  mix-blend-mode:multiply;
+  pointer-events:none;
+  transform:rotate(-14deg);
 }
 
 .postcard-contacts{
@@ -615,7 +608,7 @@
 
 @media(max-width:520px){
   .postcard-body{padding:18px 16px 18px}
-  .postcard-stamp{display:none}
+  .postcard-stamp{width:86px;height:86px;right:4px;bottom:-16px}
   .postcard-actions{justify-content:stretch}
   .postcard-btn{flex:1 1 auto}
 }

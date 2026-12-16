@@ -563,10 +563,8 @@ function openPostcard(){
   if(!postcardDlg)return;
   const cfg=(typeof postcardConfig!=='undefined'&&postcardConfig)||{
     badge:'隐藏彩蛋 · 5/5 集齐纪念',
-    title:'被你捞到啦 · 夏日漂流瓶',
-    greeting:'竟然耐心地把海面上的 5 颗彩球全都集齐了！这片夏日海域里藏着我对交互、动效和视觉细节的小执念，很高兴能用这种方式和你打个招呼 ✦',
-    role:'Lu · 体验与视觉设计师',
-    tags:['移动端设计','可视化设计','B端设计','Web设计'],
+    title:'被你捞到啦！',
+    greeting:'竟然耐心地把海面上的 5 颗彩球全都集齐了！这片夏日海域里藏着我对交互、动效和视觉细节的小执念，很高兴用这种方式和你打个招呼。',
     contacts:[
       {label:'微信', value:'Lu_Design'},
       {label:'邮箱', value:'hello@lu.design'}
@@ -580,7 +578,6 @@ function openPostcard(){
       </div>
       <button type="button" class="postcard-copy" data-copy="${escHtml(c.value)}">复制</button>
     </div>`).join('');
-  const tagsHtml=(cfg.tags||[]).map(tg=>`<span class="postcard-tag">${escHtml(tg)}</span>`).join('');
 
   postcardDlg.innerHTML=`
     <div class="postcard-card">
@@ -588,29 +585,30 @@ function openPostcard(){
       <button type="button" class="postcard-close" aria-label="关闭明信片">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
       </button>
-      <svg class="postcard-stamp" viewBox="0 0 72 72" aria-hidden="true">
-        <circle cx="36" cy="36" r="30" fill="none" stroke="#ff7389" stroke-width="2.4" stroke-dasharray="4 3"/>
-        <circle cx="36" cy="36" r="23" fill="none" stroke="#ff7389" stroke-width="1.6"/>
-        <text x="36" y="33" text-anchor="middle" fill="#ff647d" font-size="10.5" font-weight="900">夏日限定</text>
-        <text x="36" y="46" text-anchor="middle" fill="#ff647d" font-size="9.5" font-weight="800">5/5 ✦</text>
-      </svg>
       <div class="postcard-body">
         <div class="postcard-head">
-          <div class="postcard-avatar"><img src="assets/surfboard.png" alt="" draggable="false"></div>
+          <div class="postcard-avatar"><img src="assets/bear-avatar.png" alt="小熊头像" draggable="false"></div>
           <div class="postcard-meta">
             <span class="postcard-badge">${escHtml(cfg.badge)}</span>
             <h2 class="postcard-title">${escHtml(cfg.title)}</h2>
           </div>
         </div>
-        <p class="postcard-note">${escHtml(cfg.greeting)}</p>
-        <div class="postcard-role-row">
-          <span class="postcard-role">${escHtml(cfg.role)}</span>
-          ${tagsHtml}
+        <div class="postcard-note-wrap">
+          <p class="postcard-note">${escHtml(cfg.greeting)}</p>
+          <svg class="postcard-stamp" viewBox="0 0 116 116" aria-hidden="true">
+            <circle cx="58" cy="58" r="51" fill="none" stroke="#ff5c77" stroke-width="3.2" stroke-dasharray="6 4"/>
+            <circle cx="58" cy="58" r="42" fill="none" stroke="#ff5c77" stroke-width="2.2"/>
+            <line x1="22" y1="45" x2="94" y2="45" stroke="#ff5c77" stroke-width="1.6" opacity="0.75"/>
+            <line x1="22" y1="73" x2="94" y2="73" stroke="#ff5c77" stroke-width="1.6" opacity="0.75"/>
+            <text x="58" y="38" text-anchor="middle" fill="#ff4d6a" font-size="11" font-weight="800" letter-spacing="2">冲浪群岛</text>
+            <text x="58" y="65" text-anchor="middle" fill="#ff4d6a" font-size="19" font-weight="900" letter-spacing="1.5">夏日限定</text>
+            <text x="58" y="88" text-anchor="middle" fill="#ff4d6a" font-size="12.5" font-weight="800" letter-spacing="1.5">5 / 5</text>
+          </svg>
         </div>
         <div class="postcard-contacts">${contactsHtml}</div>
         <div class="postcard-actions">
           <button type="button" class="postcard-btn postcard-btn-secondary" data-action="replay">重新投放彩球</button>
-          <button type="button" class="postcard-btn postcard-btn-primary" data-action="surf">继续彩虹冲浪 ✦</button>
+          <button type="button" class="postcard-btn postcard-btn-primary" data-action="surf">继续彩虹冲浪</button>
         </div>
       </div>
     </div>`;
