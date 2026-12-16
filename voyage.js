@@ -3,6 +3,7 @@
 const pool=document.getElementById('pool');
 const dir=document.getElementById('directory');
 const viewer=document.getElementById('lightbox');
+const postcard=document.getElementById('postcard-dialog');
 const scrollCue=document.getElementById('scroll-down');
 if(!pool||!dir)return;
 
@@ -37,6 +38,7 @@ let edgeRippleAt=0;
 function isHomeMode(){
   if(document.documentElement.classList.contains('reading'))return false;
   if(viewer&&viewer.open)return false;
+  if(postcard&&postcard.open)return false;
   if(pool.hidden||dir.hidden)return false;
   return true;
 }

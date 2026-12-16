@@ -354,3 +354,272 @@
   .map-hint{display:none}
 }
 @media(hover:none){.map-island:hover:not(.is-target,.is-near) .island-float{scale:1;translate:none}}
+
+/* ========== 5/5 Rainbow Fiesta: Island Cheer & Floating Message Bottle ========== */
+.map-island.is-party-cheer .island-float{
+  animation:island-party-hop .72s cubic-bezier(.34,1.56,.64,1) both;
+}
+@keyframes island-party-hop{
+  0%{transform:translate3d(0,0,0) scale(1,1) rotate(0deg)}
+  24%{transform:translate3d(0,4px,0) scale(1.09,.91) rotate(-2deg)}
+  56%{transform:translate3d(0,-20px,0) scale(.96,1.08) rotate(3deg)}
+  78%{transform:translate3d(0,-4px,0) scale(1.04,.97) rotate(-1.5deg)}
+  100%{transform:translate3d(0,0,0) scale(1,1) rotate(0deg)}
+}
+
+.map-score.is-complete{
+  background:linear-gradient(120deg,#ffe46b 0%,#ffd35a 55%,#ffef96 100%);
+  color:#2e2b45;
+  box-shadow:2px 4px 0 rgba(10,118,206,.38),0 0 18px rgba(255,222,94,.65);
+}
+
+.map-bottle{
+  position:absolute;left:0;top:0;z-index:6;
+  width:clamp(68px,6.4vw,88px);height:clamp(68px,6.4vw,88px);
+  padding:0;border:0;background:none;
+  pointer-events:auto;cursor:pointer;outline:none;
+  transform:translate3d(calc(var(--bx,0px) - 50%),calc(var(--by,0px) - 50%),0);
+  will-change:transform;
+}
+.map-bottle[hidden]{display:none}
+.map-bottle .bottle-enter{
+  position:relative;display:block;width:100%;height:100%;
+  animation:bottle-surface .76s cubic-bezier(.22,1.38,.36,1) both;
+}
+@keyframes bottle-surface{
+  0%{opacity:0;transform:translateY(28px) scale(.35) rotate(-18deg)}
+  55%{opacity:1;transform:translateY(-9px) scale(1.12) rotate(8deg)}
+  100%{opacity:1;transform:translateY(0) scale(1) rotate(0deg)}
+}
+.map-bottle .bottle-halo{
+  position:absolute;left:50%;top:60%;
+  width:118%;height:62%;
+  transform:translate(-50%,-50%);
+  border-radius:50%;
+  border:2.5px solid rgba(255,254,244,.86);
+  background:radial-gradient(ellipse at center,rgba(255,244,174,.45) 0%,rgba(128,242,255,.18) 58%,transparent 75%);
+  animation:bottle-ring 2.2s ease-out infinite;
+  pointer-events:none;
+}
+@keyframes bottle-ring{
+  0%{transform:translate(-50%,-50%) scale(.84);opacity:.92}
+  70%{transform:translate(-50%,-50%) scale(1.24);opacity:.26}
+  100%{transform:translate(-50%,-50%) scale(1.36);opacity:0}
+}
+.map-bottle .bottle-svg{
+  position:relative;display:block;width:100%;height:100%;
+  filter:drop-shadow(4px 9px 1.5px rgba(8,108,196,.44));
+  animation:bottle-bob 3.1s ease-in-out infinite;
+  transition:scale .26s cubic-bezier(.34,1.56,.64,1),filter .26s ease;
+}
+@keyframes bottle-bob{
+  0%,100%{transform:translateY(0) rotate(-6deg)}
+  50%{transform:translateY(-6px) rotate(6deg)}
+}
+.map-bottle:hover .bottle-svg,
+.map-bottle:focus-visible .bottle-svg,
+.map-bottle.is-near .bottle-svg{
+  scale:1.14;
+  filter:drop-shadow(5px 13px 3px rgba(8,108,196,.52)) drop-shadow(0 0 12px rgba(255,232,110,.78));
+}
+.map-bottle .bottle-tip{
+  position:absolute;left:50%;top:-26px;
+  transform:translateX(-50%) translateY(4px);
+  padding:5px 12px;border-radius:999px;
+  background:#fffdf4;color:#115c9f;
+  border:2.2px solid #3a3854;
+  box-shadow:2px 3px 0 rgba(10,118,206,.38);
+  font-size:.82rem;font-weight:800;white-space:nowrap;
+  pointer-events:none;
+  animation:bottle-tip-float 2.2s ease-in-out infinite;
+  transition:background .2s ease,color .2s ease,transform .22s ease;
+}
+.map-bottle:hover .bottle-tip,.map-bottle.is-near .bottle-tip{
+  background:#ffe25c;color:#2e2b45;
+}
+@keyframes bottle-tip-float{
+  0%,100%{transform:translateX(-50%) translateY(0)}
+  50%{transform:translateX(-50%) translateY(-4px)}
+}
+
+/* ========== Hidden Summer Postcard Modal (#postcard-dialog) ========== */
+.postcard-dialog{
+  margin:auto;padding:0;border:0;background:transparent;
+  max-width:min(572px,calc(100vw - 28px));width:100%;
+  overflow:visible;
+  color:#2e2b45;
+}
+.postcard-dialog::backdrop{
+  background:rgba(8,82,152,.36);
+  backdrop-filter:blur(7px) saturate(125%);
+  -webkit-backdrop-filter:blur(7px) saturate(125%);
+}
+.postcard-dialog[open] .postcard-card{
+  animation:postcard-pop .44s cubic-bezier(.22,1.28,.36,1) both;
+}
+@keyframes postcard-pop{
+  0%{opacity:0;transform:translateY(24px) scale(.88) rotate(-1.6deg)}
+  100%{opacity:1;transform:translateY(0) scale(1) rotate(0deg)}
+}
+.postcard-card{
+  position:relative;
+  background:#fffdf5;
+  border:3px solid #3a3854;
+  border-radius:26px;
+  box-shadow:7px 10px 0 rgba(10,104,192,.36),0 20px 50px rgba(4,62,126,.24);
+  overflow:hidden;
+}
+.postcard-stripe{
+  height:11px;width:100%;
+  background:repeating-linear-gradient(
+    -45deg,
+    #ff788e 0 14px,
+    #fffdf5 14px 22px,
+    #ffd74d 22px 36px,
+    #fffdf5 36px 44px,
+    #45d9b8 44px 58px,
+    #fffdf5 58px 66px,
+    #48c7ff 66px 80px,
+    #fffdf5 80px 88px
+  );
+  border-bottom:2.5px solid #3a3854;
+}
+.postcard-close{
+  position:absolute;top:22px;right:18px;z-index:4;
+  width:36px;height:36px;border-radius:50%;
+  display:grid;place-items:center;
+  background:#fff8e6;color:#3a3854;
+  border:2.2px solid #3a3854;
+  box-shadow:1.5px 3px 0 rgba(10,118,206,.24);
+  transition:transform .22s cubic-bezier(.34,1.56,.64,1),background .2s ease;
+}
+.postcard-close:hover{background:#ffe156;transform:scale(1.08) rotate(90deg)}
+.postcard-close svg{width:17px;height:17px}
+
+.postcard-body{padding:22px 26px 24px}
+.postcard-head{
+  display:flex;align-items:center;gap:14px;
+  padding-right:40px;margin-bottom:16px;
+}
+.postcard-avatar{
+  position:relative;flex:0 0 68px;width:68px;height:68px;
+  border-radius:20px;
+  background:radial-gradient(circle at 32% 28%,#84eaff 0%,#2cc0ee 100%);
+  border:2.5px solid #3a3854;
+  box-shadow:2px 4px 0 rgba(10,118,206,.26);
+  display:grid;place-items:center;overflow:hidden;
+}
+.postcard-avatar img{
+  width:92%;height:92%;object-fit:contain;
+  transform:rotate(-8deg);
+}
+.postcard-meta{min-width:0}
+.postcard-badge{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:3px 10px;border-radius:999px;
+  background:#ffe46b;color:#2e2b45;
+  border:1.8px solid #3a3854;
+  font-size:.76rem;font-weight:800;letter-spacing:.03em;
+  margin-bottom:6px;
+}
+.postcard-title{
+  margin:0;font-size:clamp(1.22rem,2.4vw,1.46rem);
+  font-weight:900;line-height:1.22;color:#115c9f;letter-spacing:.02em;
+}
+.postcard-stamp{
+  position:absolute;top:24px;right:62px;
+  width:56px;height:56px;opacity:.85;
+  pointer-events:none;
+  transform:rotate(12deg);
+}
+
+.postcard-note{
+  position:relative;
+  margin:0 0 16px;padding:14px 16px;
+  border-radius:16px;
+  background:linear-gradient(180deg,#fff9e6 0%,#fffdf4 100%);
+  border:2px dashed rgba(58,56,84,.36);
+  color:#383654;font-size:.96rem;line-height:1.68;font-weight:600;
+}
+.postcard-role-row{
+  display:flex;flex-wrap:wrap;align-items:center;gap:6px;
+  margin-bottom:16px;
+}
+.postcard-role{
+  font-size:.86rem;font-weight:800;color:#115c9f;margin-right:2px;
+}
+.postcard-tag{
+  padding:3px 9px;border-radius:999px;
+  background:#e8f9ff;color:#1168b5;
+  border:1.5px solid rgba(17,104,181,.24);
+  font-size:.76rem;font-weight:700;
+}
+
+.postcard-contacts{
+  display:grid;grid-template-columns:1fr;gap:10px;
+  margin-bottom:18px;
+}
+.postcard-contact{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:10px 12px 10px 14px;
+  border-radius:14px;
+  background:#f3fbff;
+  border:2px solid #3a3854;
+  box-shadow:2px 3px 0 rgba(10,118,206,.16);
+}
+.postcard-contact-info{
+  display:flex;align-items:baseline;gap:10px;min-width:0;
+}
+.postcard-contact-label{
+  flex:0 0 auto;
+  padding:2px 9px;border-radius:999px;
+  background:#115c9f;color:#fffdf4;
+  font-size:.76rem;font-weight:800;
+}
+.postcard-contact-val{
+  font-size:.96rem;font-weight:800;color:#2e2b45;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  user-select:text;-webkit-user-select:text;
+}
+.postcard-copy{
+  flex:0 0 auto;
+  padding:6px 13px;border-radius:999px;
+  background:#fffdf4;color:#115c9f;
+  border:2px solid #3a3854;
+  font-size:.82rem;font-weight:800;
+  transition:transform .2s cubic-bezier(.34,1.56,.64,1),background .2s ease,color .2s ease;
+}
+.postcard-copy:hover{background:#ffe156;color:#2e2b45;transform:scale(1.05)}
+.postcard-copy.is-copied{background:#45d99e;color:#1d3b32;transform:scale(1.06)}
+
+.postcard-actions{
+  display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;
+}
+.postcard-btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  padding:10px 18px;border-radius:999px;
+  border:2.4px solid #3a3854;
+  font-size:.92rem;font-weight:800;letter-spacing:.02em;
+  box-shadow:2px 4px 0 rgba(10,118,206,.30);
+  transition:transform .24s cubic-bezier(.34,1.56,.64,1),background .2s ease,box-shadow .22s ease;
+}
+.postcard-btn:hover{transform:translateY(-2px) scale(1.03);box-shadow:2px 6px 0 rgba(10,118,206,.38)}
+.postcard-btn:active{transform:translateY(0) scale(.97)}
+.postcard-btn-primary{
+  background:linear-gradient(120deg,#ff8598 0%,#ffd754 100%);
+  color:#2e2b45;
+}
+.postcard-btn-secondary{
+  background:#fffdf4;color:#115c9f;
+}
+
+@media(max-width:520px){
+  .postcard-body{padding:18px 16px 18px}
+  .postcard-stamp{display:none}
+  .postcard-actions{justify-content:stretch}
+  .postcard-btn{flex:1 1 auto}
+}
+@media(prefers-reduced-motion:reduce){
+  .map-bottle .bottle-enter,.map-bottle .bottle-halo,.map-bottle .bottle-svg,.map-bottle .bottle-tip,
+  .map-island.is-party-cheer .island-float,.postcard-dialog[open] .postcard-card{animation:none!important}
+}

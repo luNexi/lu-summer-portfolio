@@ -386,8 +386,57 @@ let topEdgePush=0;
 let revealTimers=[];
 let collectedCount=0;
 let navLock=false;
+let rainbowMode=false;
+let fiesta=null; // { elapsed, burstDone, bottleDone, ballStarts:[{b,sx,sy,ang}] }
+let rainbowTimer=0, noteTrailTimer=0;
+const rainbowTrail=[]; // { x, y, hx, hy, life, maxLife }
 const keys={up:false,down:false,left:false,right:false};
-const particles=[];    // { x, y, vx, vy, r, life, maxLife, color, ring }
+const particles=[];    // { x, y, vx, vy, r, life, maxLife, color, ring, ribbon, note, star, rot, vrot }
+const postcardDlg=document.getElementById('postcard-dialog');
+
+// Hand-painted floating glass Message Bottle (surfaces on 5/5!)
+const bottle={active:false, x:0, y:0, near:false, el:null};
+{
+  const btn=document.createElement('button');
+  btn.type='button';
+  btn.id='map-bottle';
+  btn.className='map-bottle';
+  btn.hidden=true;
+  btn.setAttribute('aria-label','拆开夏日漂流瓶明信片');
+  btn.innerHTML=`
+    <span class="bottle-enter">
+      <span class="bottle-halo" aria-hidden="true"></span>
+      <span class="bottle-tip">拆开漂流瓶</span>
+      <svg class="bottle-svg" viewBox="0 0 100 100" aria-hidden="true">
+        <g transform="rotate(24 50 54)">
+          <rect x="42" y="12" width="16" height="12" rx="4" fill="#df944f" stroke="#3a3854" stroke-width="3.6"/>
+          <path d="M44 16 H56" stroke="#b56c2e" stroke-width="2" stroke-linecap="round"/>
+          <path d="M40 23 H60 L58 34 C69 40 73 50 72 67 C71 80 63 87 50 87 C37 87 29 80 28 67 C27 50 31 40 42 34 Z" fill="rgba(196,247,255,0.86)" stroke="#3a3854" stroke-width="3.8" stroke-linejoin="round"/>
+          <path d="M35 66 C35 76 41 81 50 81 C59 81 65 76 65 66 C56 69 44 63 35 66 Z" fill="rgba(78,214,248,0.45)"/>
+          <g transform="rotate(-8 50 61)">
+            <rect x="41" y="42" width="18" height="34" rx="5" fill="#fff7dd" stroke="#3a3854" stroke-width="3.0"/>
+            <line x1="45" y1="49" x2="55" y2="49" stroke="#d9b98b" stroke-width="2.2" stroke-linecap="round"/>
+            <line x1="45" y1="67" x2="53" y2="67" stroke="#d9b98b" stroke-width="2.2" stroke-linecap="round"/>
+            <rect x="40" y="55" width="20" height="6.5" rx="2.5" fill="#ff7389" stroke="#3a3854" stroke-width="2.4"/>
+            <circle cx="50" cy="58.2" r="3.4" fill="#ff5470" stroke="#3a3854" stroke-width="2"/>
+          </g>
+          <path d="M35 45 Q33 56 35 68" fill="none" stroke="#ffffff" stroke-width="3.8" stroke-linecap="round" opacity="0.92"/>
+          <circle cx="37" cy="39" r="2.2" fill="#ffffff" opacity="0.95"/>
+        </g>
+        <path d="M81 18 L83 24 L89 26 L83 28 L81 34 L79 28 L73 26 L79 24 Z" fill="#ffe156" stroke="#3a3854" stroke-width="2.1" stroke-linejoin="round"/>
+        <path d="M18 32 L19.4 36 L23.5 37.4 L19.4 38.8 L18 42.8 L16.6 38.8 L12.5 37.4 L16.6 36 Z" fill="#fffdf4" stroke="#3a3854" stroke-width="1.8" stroke-linejoin="round"/>
+      </svg>
+    </span>`;
+  btn.addEventListener('pointerenter',()=>{
+    if(bottle.active) mapWater.drop(bottle.x, bottle.y+10, 34, 0.42);
+  });
+  btn.addEventListener('click',e=>{
+    e.stopPropagation();
+    openPostcard();
+  });
+  stage.append(btn);
+  bottle.el=btn;
+}
 
 function spawnPop(x,y,text,isWin=false){
   const el=document.createElement('span');
@@ -467,7 +516,9 @@ function dispatchBearTo(st){
 function updateScoreHud(bump){
   if(!scoreText||!scoreBtn)return;
   const all=collectedCount>=mapBalls.length;
-  scoreText.textContent=all?`彩球 ${collectedCount} / ${mapBalls.length} · 集齐啦!`:`彩球 ${collectedCount} / ${mapBalls.length}`;
+  scoreText.textContent=all
+    ?(bottle.active?`彩球 ${collectedCount} / ${mapBalls.length} · 拆漂流瓶`:`彩球 ${collectedCount} / ${mapBalls.length} · 彩虹冲浪!`)
+    :`彩球 ${collectedCount} / ${mapBalls.length}`;
   scoreBtn.classList.toggle('is-complete',all);
   if(bump){
     scoreBtn.classList.remove('is-bump');
@@ -476,8 +527,246 @@ function updateScoreHud(bump){
   }
 }
 
+const escHtml=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+
+function copyTextValue(text, btn){
+  const done=()=>{
+    const prev=btn.dataset.orig||btn.textContent;
+    btn.dataset.orig=prev;
+    btn.textContent='✓ 已复制';
+    btn.classList.add('is-copied');
+    clearTimeout(btn._t);
+    btn._t=setTimeout(()=>{
+      btn.textContent=prev;
+      btn.classList.remove('is-copied');
+    },1800);
+  };
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done).catch(()=>{
+      const ta=document.createElement('textarea');
+      ta.value=text;ta.style.position='fixed';ta.style.opacity='0';
+      document.body.append(ta);ta.select();
+      try{document.execCommand('copy');}catch{}
+      ta.remove();done();
+    });
+  }else{
+    const ta=document.createElement('textarea');
+    ta.value=text;ta.style.position='fixed';ta.style.opacity='0';
+    document.body.append(ta);ta.select();
+    try{document.execCommand('copy');}catch{}
+    ta.remove();done();
+  }
+}
+
+function openPostcard(){
+  if(!postcardDlg)return;
+  const cfg=(typeof postcardConfig!=='undefined'&&postcardConfig)||{
+    badge:'隐藏彩蛋 · 5/5 集齐纪念',
+    title:'被你捞到啦 · 夏日漂流瓶',
+    greeting:'竟然耐心地把海面上的 5 颗彩球全都集齐了！这片夏日海域里藏着我对交互、动效和视觉细节的小执念，很高兴能用这种方式和你打个招呼 ✦',
+    role:'Lu · 体验与视觉设计师',
+    tags:['移动端设计','可视化设计','B端设计','Web设计'],
+    contacts:[
+      {label:'微信', value:'Lu_Design'},
+      {label:'邮箱', value:'hello@lu.design'}
+    ]
+  };
+  const contactsHtml=(cfg.contacts||[]).map(c=>`
+    <div class="postcard-contact">
+      <div class="postcard-contact-info">
+        <span class="postcard-contact-label">${escHtml(c.label)}</span>
+        <span class="postcard-contact-val">${escHtml(c.value)}</span>
+      </div>
+      <button type="button" class="postcard-copy" data-copy="${escHtml(c.value)}">复制</button>
+    </div>`).join('');
+  const tagsHtml=(cfg.tags||[]).map(tg=>`<span class="postcard-tag">${escHtml(tg)}</span>`).join('');
+
+  postcardDlg.innerHTML=`
+    <div class="postcard-card">
+      <div class="postcard-stripe" aria-hidden="true"></div>
+      <button type="button" class="postcard-close" aria-label="关闭明信片">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+      <svg class="postcard-stamp" viewBox="0 0 72 72" aria-hidden="true">
+        <circle cx="36" cy="36" r="30" fill="none" stroke="#ff7389" stroke-width="2.4" stroke-dasharray="4 3"/>
+        <circle cx="36" cy="36" r="23" fill="none" stroke="#ff7389" stroke-width="1.6"/>
+        <text x="36" y="33" text-anchor="middle" fill="#ff647d" font-size="10.5" font-weight="900">夏日限定</text>
+        <text x="36" y="46" text-anchor="middle" fill="#ff647d" font-size="9.5" font-weight="800">5/5 ✦</text>
+      </svg>
+      <div class="postcard-body">
+        <div class="postcard-head">
+          <div class="postcard-avatar"><img src="assets/surfboard.png" alt="" draggable="false"></div>
+          <div class="postcard-meta">
+            <span class="postcard-badge">${escHtml(cfg.badge)}</span>
+            <h2 class="postcard-title">${escHtml(cfg.title)}</h2>
+          </div>
+        </div>
+        <p class="postcard-note">${escHtml(cfg.greeting)}</p>
+        <div class="postcard-role-row">
+          <span class="postcard-role">${escHtml(cfg.role)}</span>
+          ${tagsHtml}
+        </div>
+        <div class="postcard-contacts">${contactsHtml}</div>
+        <div class="postcard-actions">
+          <button type="button" class="postcard-btn postcard-btn-secondary" data-action="replay">重新投放彩球</button>
+          <button type="button" class="postcard-btn postcard-btn-primary" data-action="surf">继续彩虹冲浪 ✦</button>
+        </div>
+      </div>
+    </div>`;
+
+  postcardDlg.querySelector('.postcard-close').onclick=()=>postcardDlg.close();
+  postcardDlg.querySelector('[data-action="surf"]').onclick=()=>postcardDlg.close();
+  postcardDlg.querySelector('[data-action="replay"]').onclick=()=>{
+    postcardDlg.close();
+    resetBalls();
+  };
+  postcardDlg.querySelectorAll('.postcard-copy').forEach(btn=>{
+    btn.addEventListener('click',()=>copyTextValue(btn.dataset.copy||'', btn));
+  });
+  postcardDlg.onclick=e=>{if(e.target===postcardDlg)postcardDlg.close();};
+
+  if(bottle.active){
+    mapWater.drop(bottle.x, bottle.y, 44, 0.72);
+    spawnSplash(bottle.x, bottle.y, 12, ['#ffe156','#ff7b97','#68e8ff','#fffef6']);
+  }
+  keys.up=keys.down=keys.left=keys.right=false;
+  holdingWater=false; steerTarget=null;
+  if(!postcardDlg.open) postcardDlg.showModal();
+}
+
+function pickBottleSpot(){
+  const portrait=W/H<1.05;
+  const candidates=portrait
+    ? [[0.50,0.44],[0.50,0.68],[0.48,0.34],[0.36,0.48],[0.64,0.48]]
+    : [[0.47,0.48],[0.42,0.42],[0.52,0.54],[0.44,0.58],[0.54,0.38],[0.38,0.50]];
+  let best={x:W*0.48, y:H*0.48}, bestScore=-1e9;
+  for(const [rx,ry] of candidates){
+    const cx=rx*W, cy=ry*H;
+    let minIsland=1e9;
+    islands.forEach(st=>{
+      const d=Math.hypot(cx-st.x, cy-(st.y+st.h*0.08))-st.r;
+      if(d<minIsland)minIsland=d;
+    });
+    const dBear=Math.hypot(cx-bear.x, cy-bear.y);
+    const score=Math.min(minIsland, 150)+Math.min(dBear, 220)*0.7;
+    if(score>bestScore){bestScore=score;best={x:cx,y:cy};}
+  }
+  return best;
+}
+
+function surfaceBottle(){
+  const spot=pickBottleSpot();
+  bottle.active=true;
+  bottle.near=false;
+  bottle.x=spot.x; bottle.y=spot.y;
+  if(bottle.el){
+    bottle.el.style.setProperty('--bx',bottle.x.toFixed(1)+'px');
+    bottle.el.style.setProperty('--by',bottle.y.toFixed(1)+'px');
+    bottle.el.hidden=false;
+    bottle.el.classList.remove('is-near');
+  }
+  mapWater.drop(bottle.x, bottle.y, 58, 1.05);
+  spawnSplash(bottle.x, bottle.y, 18, ['#ffe156','#7bf2ff','#ff85a2','#fffef6']);
+  particles.push({x:bottle.x,y:bottle.y,vx:0,vy:0,r:24,life:0.78,maxLife:0.78,color:'#ffe46b',ring:true});
+  spawnPop(bottle.x, bottle.y-42, '漂流瓶浮出水面啦 ✦', true);
+  updateScoreHud(true);
+}
+
+function triggerRainbowFiesta(){
+  if(fiesta||rainbowMode)return;
+  fiesta={
+    elapsed:0, burstDone:false, bottleDone:false,
+    ballStarts:mapBalls.map((b,idx)=>({
+      b, sx:b.x, sy:b.y,
+      ang:Math.atan2(b.y-bear.y, b.x-bear.x) || (idx*Math.PI*2/mapBalls.length),
+      dist:Math.max(46, Math.hypot(b.x-bear.x, b.y-bear.y))
+    }))
+  };
+  bearRig.triggerBounce(1.1);
+  mapWater.drop(bear.x, bear.y, bear.size*0.7, 0.9);
+}
+
+function fireFiestaBurst(){
+  rainbowMode=true;
+  bearRig.triggerBounce(1.35);
+  bearRig.celebrateBubble();
+  mapWater.drop(bear.x, bear.y, bear.size*1.15, 1.55);
+  spawnPop(bear.x, bear.y-bear.size*0.44, '彩虹冲浪模式开启 ✦', true);
+
+  const confettiColors=['#ff6b8b','#ffd84d','#4ce0b3','#55ccff','#b993ff','#fffef6'];
+  // 1. Tumbling summer confetti ribbons!
+  for(let i=0;i<36;i++){
+    const a=(i/36)*Math.PI*2+range(-0.14,0.14);
+    const spd=range(115,310);
+    particles.push({
+      x:bear.x, y:bear.y, vx:Math.cos(a)*spd, vy:Math.sin(a)*spd-range(10,55),
+      r:range(5.5,9.5), life:range(0.85,1.45), maxLife:1.45,
+      color:confettiColors[i%confettiColors.length],
+      ribbon:true, rot:range(0,6.28), vrot:range(-9,9)
+    });
+  }
+  // 2. Floating golden musical notes (♪ ♫)!
+  for(let i=0;i<10;i++){
+    const a=range(0,Math.PI*2);
+    const spd=range(65,165);
+    particles.push({
+      x:bear.x+Math.cos(a)*16, y:bear.y+Math.sin(a)*16,
+      vx:Math.cos(a)*spd*0.7, vy:Math.sin(a)*spd*0.65-range(45,95),
+      r:range(18,24), life:range(1.05,1.6), maxLife:1.6,
+      color:i%2===0?'#ffe14d':'#fff7d6',
+      note:i%2===0?'♪':'♫', rot:range(-0.25,0.25), vrot:range(-1.1,1.1)
+    });
+  }
+  // 3. Crisp 4-point sunlight sparkles + twin shockwave rings!
+  for(let i=0;i<14;i++){
+    const a=range(0,Math.PI*2), spd=range(85,220);
+    particles.push({
+      x:bear.x, y:bear.y, vx:Math.cos(a)*spd, vy:Math.sin(a)*spd,
+      r:range(6.5,11), life:range(0.65,1.15), maxLife:1.15,
+      color:i%2===0?'#fffef6':'#ffe45e', star:true, rot:0, vrot:range(-4,4)
+    });
+  }
+  particles.push({x:bear.x,y:bear.y,vx:0,vy:0,r:24,life:0.78,maxLife:0.78,color:'#fffef8',ring:true});
+  particles.push({x:bear.x,y:bear.y,vx:0,vy:0,r:10,life:0.92,maxLife:0.92,color:'#ffe45e',ring:true});
+
+  // 4. All 5 islands cheer together in a joyful staggered wave!
+  islands.forEach((st,idx)=>{
+    setTimeout(()=>{
+      if(dir.hidden)return;
+      st.el.classList.remove('is-party-cheer');
+      void st.el.offsetWidth;
+      st.el.classList.add('is-party-cheer');
+      mapWater.drop(st.x, st.y+st.h*0.14, st.r*0.85, 0.56);
+      for(let k=0;k<5;k++){
+        const a=range(-Math.PI,0), spd=range(60,130);
+        particles.push({
+          x:st.x+range(-st.w*0.25,st.w*0.25), y:st.y-st.h*0.1,
+          vx:Math.cos(a)*spd, vy:Math.sin(a)*spd-20,
+          r:range(5.5,8.5), life:range(0.65,1.0), maxLife:1.0,
+          color:confettiColors[(idx+k)%confettiColors.length], star:true, rot:0, vrot:3
+        });
+      }
+      setTimeout(()=>st.el.classList.remove('is-party-cheer'),760);
+    }, idx*65);
+  });
+
+  // 5. Release the 5 balls outward in a celebratory star burst!
+  mapBalls.forEach((b,idx)=>{
+    const a=(idx/mapBalls.length)*Math.PI*2-Math.PI/2;
+    b.vx=Math.cos(a)*265; b.vy=Math.sin(a)*265;
+    b.spin=range(-180,180); b.cooldown=0.6;
+  });
+  updateScoreHud(true);
+}
+
 function resetBalls(){
   collectedCount=0;
+  rainbowMode=false;
+  fiesta=null;
+  rainbowTrail.length=0;
+  bottle.active=false; bottle.near=false;
+  if(bottle.el) bottle.el.hidden=true;
+  islands.forEach(st=>st.el.classList.remove('is-party-cheer'));
   const portrait=W/H<1.05;
   mapBalls.forEach(b=>{
     b.collected=false; b.cooldown=0;
@@ -493,6 +782,7 @@ function resetBalls(){
 if(scoreBtn){
   scoreBtn.addEventListener('click',e=>{
     e.stopPropagation();
+    if(bottle.active){openPostcard();return;}
     if(collectedCount>0)resetBalls();
     else spawnPop(bear.x,bear.y-bear.size*0.42,'开着小熊撞彩球吧!');
   });
@@ -556,6 +846,14 @@ function layout(){
   }else if(prevW>0&&prevH>0){
     bear.x=clamp(bear.x/prevW*W, bear.r+20, W-bear.r-20);
     bear.y=clamp(bear.y/prevH*H, bear.r+60, H-bear.r-65);
+  }
+  if(bottle.active && prevW>0 && prevH>0){
+    bottle.x=clamp(bottle.x/prevW*W, 64, W-64);
+    bottle.y=clamp(bottle.y/prevH*H, 80, H-84);
+    if(bottle.el){
+      bottle.el.style.setProperty('--bx',bottle.x.toFixed(1)+'px');
+      bottle.el.style.setProperty('--by',bottle.y.toFixed(1)+'px');
+    }
   }
   paintDOM();
 }
@@ -643,17 +941,90 @@ function drawFX(){
     fxCtx.restore();
   }
 
-  // 4. Foamy white V-wake bubbles & celebratory splash particles
+  // 3. Hand-painted 5-stripe Rainbow Surf Wake (unlocked in Rainbow Fiesta mode!)
+  if(rainbowTrail.length>=2){
+    const bands=[
+      {color:'#ff6f8c', off:-21},
+      {color:'#ffb547', off:-10.5},
+      {color:'#ffe95a', off:0},
+      {color:'#4ae2b5', off:10.5},
+      {color:'#5cc8ff', off:21}
+    ];
+    for(const band of bands){
+      for(let i=1;i<rainbowTrail.length;i++){
+        const a=rainbowTrail[i-1], b=rainbowTrail[i];
+        const u=clamp(b.life/b.maxLife,0,1);
+        if(u<=0.02)continue;
+        const pxA=-a.hy*band.off*(0.42+0.58*u), pyA=a.hx*band.off*(0.42+0.58*u);
+        const pxB=-b.hy*band.off*(0.42+0.58*u), pyB=b.hx*band.off*(0.42+0.58*u);
+        fxCtx.save();
+        fxCtx.strokeStyle=band.color;
+        fxCtx.globalAlpha=u*0.86;
+        fxCtx.lineWidth=4.6+u*5.4;
+        fxCtx.lineCap='round';
+        fxCtx.beginPath();
+        fxCtx.moveTo(a.x+pxA, a.y+pyA);
+        fxCtx.lineTo(b.x+pxB, b.y+pyB);
+        fxCtx.stroke();
+        fxCtx.restore();
+      }
+    }
+  }
+
+  // 4. Foamy white V-wake bubbles, confetti ribbons, golden notes & celebratory stars
   for(const p of particles){
     const u=clamp(p.life/p.maxLife,0,1);
     fxCtx.save();
     if(p.ring){
-      const rr=p.r+(1-u)*38;
+      const rr=p.r+(1-u)*46;
       fxCtx.strokeStyle=p.color;
-      fxCtx.globalAlpha=u*0.78;
-      fxCtx.lineWidth=3.2;
+      fxCtx.globalAlpha=u*0.84;
+      fxCtx.lineWidth=3.6;
       fxCtx.beginPath();
       fxCtx.arc(p.x,p.y,rr,0,Math.PI*2);
+      fxCtx.stroke();
+    }else if(p.ribbon){
+      fxCtx.translate(p.x,p.y);
+      fxCtx.rotate(p.rot||0);
+      fxCtx.globalAlpha=clamp(u*1.3,0,1)*0.94;
+      const rw=p.r*1.5, rh=p.r*(0.42+0.42*Math.abs(Math.cos((p.rot||0)*2)));
+      fxCtx.fillStyle=p.color;
+      fxCtx.strokeStyle='#3a3854';
+      fxCtx.lineWidth=1.5;
+      fxCtx.beginPath();
+      if(fxCtx.roundRect)fxCtx.roundRect(-rw*0.5,-rh*0.5,rw,rh,2.2);
+      else fxCtx.rect(-rw*0.5,-rh*0.5,rw,rh);
+      fxCtx.fill();
+      fxCtx.stroke();
+    }else if(p.note){
+      fxCtx.translate(p.x,p.y);
+      fxCtx.rotate(p.rot||0);
+      fxCtx.globalAlpha=clamp(u*1.4,0,1);
+      fxCtx.font=`900 ${Math.round(p.r)}px system-ui,sans-serif`;
+      fxCtx.textAlign='center';
+      fxCtx.textBaseline='middle';
+      fxCtx.lineWidth=4.2;
+      fxCtx.lineJoin='round';
+      fxCtx.strokeStyle='#3a3854';
+      fxCtx.strokeText(p.note,0,0);
+      fxCtx.fillStyle=p.color;
+      fxCtx.fillText(p.note,0,0);
+    }else if(p.star){
+      fxCtx.translate(p.x,p.y);
+      fxCtx.rotate(p.rot||0);
+      fxCtx.globalAlpha=u*0.95;
+      const rad=p.r*(0.45+0.65*u), ir=rad*0.32;
+      fxCtx.fillStyle=p.color;
+      fxCtx.strokeStyle='#3a3854';
+      fxCtx.lineWidth=1.4;
+      fxCtx.beginPath();
+      for(let k=0;k<8;k++){
+        const ang=k*Math.PI/4, rr=k%2===0?rad:ir;
+        const sx=Math.cos(ang)*rr, sy=Math.sin(ang)*rr;
+        if(k===0)fxCtx.moveTo(sx,sy);else fxCtx.lineTo(sx,sy);
+      }
+      fxCtx.closePath();
+      fxCtx.fill();
       fxCtx.stroke();
     }else{
       fxCtx.fillStyle=p.color;
@@ -669,8 +1040,9 @@ function drawFX(){
 
 // Main 60fps Game Loop (Bear Steering + Physics + Ball Collection + WebGL Water!)
 function updateGame(dt){
-  let isTurbo=false;
-  const maxSpd=clamp(Math.min(W,H)*0.56,310,470);
+  let isTurbo=rainbowMode;
+  const baseMaxSpd=clamp(Math.min(W,H)*0.56,310,470);
+  const maxSpd=rainbowMode?baseMaxSpd*1.24:baseMaxSpd;
 
   if(mapVoyage){
     if(mapVoyage.mode==='hold'){
@@ -862,8 +1234,77 @@ function updateGame(dt){
     }
   }
 
+  // Rainbow Fiesta mode: silky 5-color surf wake + sparkling stars & floating music notes!
+  if(rainbowMode && speedRatio>0.12 && (!mapVoyage||mapVoyage.mode!=='hold')){
+    rainbowTimer-=dt;
+    if(rainbowTimer<=0){
+      rainbowTrail.push({
+        x:tailX, y:tailY,
+        hx:Math.cos(bear.heading), hy:Math.sin(bear.heading),
+        life:1.05, maxLife:1.05
+      });
+      if(rainbowTrail.length>48) rainbowTrail.shift();
+      rainbowTimer=0.022;
+    }
+    noteTrailTimer-=dt*(0.7+speedRatio);
+    if(noteTrailTimer<=0){
+      const isNote=Math.random()<0.34;
+      particles.push(isNote?{
+        x:tailX+range(-16,16), y:tailY+range(-14,14),
+        vx:range(-22,22), vy:range(-58,-28),
+        r:range(15,20), life:0.95, maxLife:0.95,
+        color:Math.random()<0.55?'#ffe14d':'#fff7d6',
+        note:Math.random()<0.5?'♪':'♫', rot:range(-0.2,0.2), vrot:range(-0.9,0.9)
+      }:{
+        x:tailX+range(-20,20), y:tailY+range(-18,18),
+        vx:range(-30,30), vy:range(-36,12),
+        r:range(5.5,9), life:0.72, maxLife:0.72,
+        color:['#fffef6','#ffe45e','#ff8ca8','#7df2ff'][Math.floor(Math.random()*4)],
+        star:true, rot:0, vrot:range(-4,4)
+      });
+      noteTrailTimer=0.14;
+    }
+  }
+  for(let i=rainbowTrail.length-1;i>=0;i--){
+    rainbowTrail[i].life-=dt;
+    if(rainbowTrail[i].life<=0) rainbowTrail.splice(i,1);
+  }
+
+  // 5/5 Fiesta orbital ball convergence -> starburst -> message bottle emergence!
+  if(fiesta){
+    fiesta.elapsed+=dt;
+    if(!fiesta.burstDone){
+      const p=clamp(fiesta.elapsed/0.54,0,1);
+      const ease=p*p*(3-2*p);
+      fiesta.ballStarts.forEach((bs,idx)=>{
+        const b=bs.b;
+        const targetAng=bs.ang+p*Math.PI*2.4;
+        const rad=lerp(bs.dist, bear.size*0.34, ease);
+        b.x=bear.x+Math.cos(targetAng)*rad;
+        b.y=bear.y+Math.sin(targetAng)*rad;
+        b.angle+=dt*420;
+        if(Math.random()<0.35){
+          particles.push({
+            x:b.x, y:b.y, vx:range(-25,25), vy:range(-25,25),
+            r:range(4,7), life:0.36, maxLife:0.36,
+            color:idx%2===0?'#ffe45e':'#fffef6', star:true, rot:0, vrot:4
+          });
+        }
+      });
+      if(p>=1){
+        fiesta.burstDone=true;
+        fireFiestaBurst();
+      }
+    }else if(!fiesta.bottleDone && fiesta.elapsed>=1.22){
+      fiesta.bottleDone=true;
+      surfaceBottle();
+      fiesta=null;
+    }
+  }
+
   // Update 5 live bumpable/collectible mini pool balls!
   mapBalls.forEach(b=>{
+    if(fiesta && !fiesta.burstDone) return;
     if(b.cooldown>0)b.cooldown-=dt;
     b.driftTimer-=dt;
     if(b.driftTimer<=0){b.driftAng+=range(-1.4,1.4);b.driftTimer=range(2.0,4.5);}
@@ -915,9 +1356,7 @@ function updateGame(dt){
           collectedCount++;
           updateScoreHud(true);
           if(collectedCount>=mapBalls.length){
-            spawnPop(b.x,b.y-26,'全部集齐 ✦',true);
-            spawnSplash(bear.x,bear.y,22,['#ffe156','#ff85b3','#74f2ff','#fffef6']);
-            bearRig.celebrateBubble();
+            triggerRainbowFiesta();
           }else{
             spawnPop(b.x,b.y-20,`+1 ✦`);
           }
@@ -944,13 +1383,36 @@ function updateGame(dt){
     }
   }
 
-  // Update splash & wake particles
+  // Proximity highlight on floating Message Bottle when surfing right up to it!
+  if(bottle.active && bottle.el){
+    const nearB=Math.hypot(bear.x-bottle.x, bear.y-bottle.y)<bear.r+56;
+    if(nearB!==bottle.near){
+      bottle.near=nearB;
+      bottle.el.classList.toggle('is-near',nearB);
+      if(nearB) mapWater.drop(bottle.x,bottle.y,38,0.48);
+    }
+  }
+
+  // Update splash, confetti, music note & star particles
   for(let i=particles.length-1;i>=0;i--){
     const p=particles[i];
     p.life-=dt;
     if(p.life<=0){particles.splice(i,1);continue;}
     p.x+=p.vx*dt; p.y+=p.vy*dt;
-    p.vx*=Math.exp(-3.2*dt); p.vy*=Math.exp(-3.2*dt);
+    if(p.ribbon){
+      p.vy+=95*dt;
+      p.vx*=Math.exp(-1.9*dt); p.vy*=Math.exp(-1.4*dt);
+      p.rot=(p.rot||0)+(p.vrot||0)*dt;
+    }else if(p.note){
+      p.vx*=Math.exp(-1.5*dt); p.vy*=Math.exp(-1.1*dt);
+      p.x+=Math.sin(t*5+i)*14*dt;
+      p.rot=(p.rot||0)+(p.vrot||0)*dt;
+    }else if(p.star){
+      p.vx*=Math.exp(-2.6*dt); p.vy*=Math.exp(-2.6*dt);
+      p.rot=(p.rot||0)+(p.vrot||0)*dt;
+    }else{
+      p.vx*=Math.exp(-3.2*dt); p.vy*=Math.exp(-3.2*dt);
+    }
   }
 
   bearRig.update(dt,speedRatio,isTurbo,t);
@@ -984,7 +1446,7 @@ function mapCoords(e){
 }
 stage.addEventListener('pointerdown',e=>{
   if(mapVoyage&&mapVoyage.mode==='exit')return;
-  if(e.target.closest('.map-island,.map-pill'))return;
+  if(e.target.closest('.map-island,.map-pill,.map-bottle'))return;
   if(e.button!==0&&e.pointerType==='mouse')return;
   const pt=mapCoords(e);
   mapVoyage=null;
@@ -1025,6 +1487,7 @@ function isDirectoryFocusedInView(){
 }
 window.addEventListener('keydown',e=>{
   if(!isDirectoryFocusedInView())return;
+  if(postcardDlg&&postcardDlg.open)return;
   if(mapVoyage&&mapVoyage.mode==='exit')return;
   if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'))return;
   const k=e.key;
@@ -1033,7 +1496,11 @@ window.addEventListener('keydown',e=>{
   else if(k==='ArrowDown'||k==='s'||k==='S')keys.down=true;
   else if(k==='ArrowLeft'||k==='a'||k==='A')keys.left=true;
   else if(k==='ArrowRight'||k==='d'||k==='D')keys.right=true;
-  else if((k==='Enter'||k===' ')&&nearIsland){
+  else if((k==='Enter'||k===' ')&&bottle.active&&bottle.near&&!nearIsland){
+    e.preventDefault();
+    openPostcard();
+    return;
+  }else if((k==='Enter'||k===' ')&&nearIsland){
     e.preventDefault();
     navigateToStation(nearIsland);
     return;
