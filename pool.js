@@ -19,7 +19,7 @@ function toggleMotion(value){
 prefs.addEventListener('change',e=>toggleMotion(!e.matches));
 
 function picture(p){
-  const img=new Image();img.decoding="sync";img.src=p.image;img.alt='';img.draggable=false;return img;
+  const img=new Image();img.decoding="async";img.src=p.image;img.alt='';img.draggable=false;return img;
 }
 function entry(){
   const el=document.createElement('div');
@@ -48,7 +48,7 @@ function makeFoxRig(p){
   bounce.className='rig-bounce';
 
   const mkImg=(src,cls)=>{
-    const img=new Image();img.decoding='sync';img.src=src;img.alt='';img.draggable=false;img.className='layer '+cls;
+    const img=new Image();img.decoding='async';img.src=src;img.alt='';img.draggable=false;img.className='layer '+cls;
     return img;
   };
   const baseImg=mkImg(p.layers.base,'base');
@@ -326,7 +326,7 @@ function makeBearRig(p){
   bounce.className='rig-bounce';
 
   const mkImg=(src,cls)=>{
-    const img=new Image();img.decoding='sync';img.src=src;img.alt='';img.draggable=false;img.className='layer '+cls;
+    const img=new Image();img.decoding='async';img.src=src;img.alt='';img.draggable=false;img.className='layer '+cls;
     return img;
   };
   const boardImg  = mkImg(p.layers.board,  'bear-board');

@@ -19,14 +19,15 @@ const lerp=(a,b,t)=>a+(b-a)*t;
 const range=(a,b)=>a+Math.random()*(b-a);
 const normAngle=a=>{while(a>Math.PI)a-=Math.PI*2;while(a<-Math.PI)a+=Math.PI*2;return a;};
 
-// Initialize dedicated live WebGL water surface for the Surfing Islands map!
+// Initialize dedicated live WebGL water surface for the Surfing Islands map (deferred until cover paints!)
 const mapWater=makeWater(dir,{
   canvas:document.getElementById('map-surface'),
   flat:document.getElementById('map-ripples'),
   wideSrc:'assets/map-water.jpg',
   tallSrc:'assets/map-water-tall.jpg',
   sunlight:0.78,
-  withTitle:false
+  withTitle:false,
+  defer:true
 });
 const fxCtx=fxCanvas.getContext('2d');
 
@@ -81,7 +82,7 @@ const islands=stationDefs.map((def,idx)=>{
   el.innerHTML=`
     <span class="island-body">
       <span class="island-float">
-        <img class="island-art" src="${def.img}" alt="${def.title}" draggable="false">
+        <img class="island-art" data-src="${def.img}" alt="${def.title}" draggable="false" decoding="async">
       </span>
       <span class="island-enter-btn" role="button" tabindex="-1">
         <span>进入查看</span>
@@ -122,7 +123,7 @@ const ballDefs=[
 const mapBalls=ballDefs.map((bd,i)=>{
   const el=document.createElement('div');
   el.className='map-ball';
-  el.innerHTML=`<span class="mini-shadow"></span><span class="mini-halo"></span><img src="${bd.src}" alt="" draggable="false">`;
+  el.innerHTML=`<span class="mini-shadow"></span><span class="mini-halo"></span><img src="${bd.src}" alt="" draggable="false" loading="lazy" decoding="async">`;
   ballsHost.append(el);
   return {
     ...bd, el, x:0, y:0, vx:0, vy:0, size:42, r:21,
@@ -142,7 +143,7 @@ function makeMapBearRig(){
   bounce.className='rig-bounce';
 
   const mkImg=(src,cls)=>{
-    const img=new Image();img.decoding='sync';img.src=src;img.alt='';img.draggable=false;img.className='layer '+cls;
+    const img=new Image();img.decoding='async';img.src=src;img.alt='';img.draggable=false;img.className='layer '+cls;
     return img;
   };
   const L=(typeof siteEntry!=='undefined'&&siteEntry.layers)||{};
@@ -1057,8 +1058,21 @@ window.addEventListener('blur',()=>{keys.up=keys.down=keys.left=keys.right=false
 
 // Scroll cue (#pool -> #directory) & Back-to-pool (#directory -> #pool)
 // Delegated to window.__luVoyage (Option 1 full-screen snap + bear relay) with clean fallback
+let dirAssetsLoaded=false;
+function ensureDirectoryAssets(){
+  if(dirAssetsLoaded)return;
+  dirAssetsLoaded=true;
+  mapWater.load();
+  islands.forEach(st=>{
+    const im=st.el.querySelector('.island-art');
+    if(im&&!im.getAttribute('src')&&im.dataset.src)im.src=im.dataset.src;
+  });
+}
+
 if(scrollCue){
+  scrollCue.addEventListener('pointerenter',ensureDirectoryAssets,{once:true});
   scrollCue.addEventListener('click',()=>{
+    ensureDirectoryAssets();
     if(window.__luVoyage)window.__luVoyage.go(1);
     else dir.scrollIntoView({behavior:reduced.matches?'instant':'smooth',block:'start'});
   });
@@ -1085,6 +1099,7 @@ function getBearHome(){
 }
 
 function prepareEntrance(fromBearXRatio){
+  ensureDirectoryAssets();
   clearRevealTimers();
   autoTarget=null; steerTarget=null; holdingWater=false;
   if(nearIsland){nearIsland.el.classList.remove('is-near');nearIsland=null;}
@@ -1173,6 +1188,7 @@ function prepareExitToPool(){
 }
 
 function resetRevealed(){
+  ensureDirectoryAssets();
   clearRevealTimers();
   mapVoyage=null;
   dir.classList.remove('is-voyaging','is-exiting-up');
@@ -1197,6 +1213,7 @@ if('IntersectionObserver' in window){
   new IntersectionObserver(entries=>{
     mapVisible=entries[0].isIntersecting;
     if(mapVisible){
+      ensureDirectoryAssets();
       if(!dir.classList.contains('is-voyaging')&&!dir.classList.contains('is-exiting-up')){
         dir.classList.add('is-revealed');
       }
@@ -1206,15 +1223,26 @@ if('IntersectionObserver' in window){
   },{threshold:0.04}).observe(dir);
 }else{
   mapVisible=true;
+  ensureDirectoryAssets();
   dir.classList.add('is-revealed');
 }
+// Warm directory ocean & 5 lightweight islands silently AFTER cover finishes loading!
+const warmDir=()=>{
+  if('requestIdleCallback' in window)requestIdleCallback(ensureDirectoryAssets,{timeout:1600});
+  else setTimeout(ensureDirectoryAssets,500);
+};
+if(document.readyState==='complete')warmDir();
+else window.addEventListener('load',()=>setTimeout(warmDir,350),{once:true});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)startLoop();});
 window.addEventListener('poolreturn',()=>{
   clearRevealTimers();
   mapVoyage=null;
   autoTarget=null; steerTarget=null; navLock=false;
   dir.classList.remove('is-voyaging','is-exiting-up');
-  if(window.scrollY>window.innerHeight*0.4)dir.classList.add('is-revealed');
+  if(window.scrollY>window.innerHeight*0.4){
+    ensureDirectoryAssets();
+    dir.classList.add('is-revealed');
+  }
   islands.forEach(is=>is.el.classList.remove('is-target','is-arrived'));
   layout(); startLoop();
 });

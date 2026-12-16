@@ -13,8 +13,7 @@ const projects = [
     url: '#/mobile',
     kind: 'duck',
     accent: '#f5b418',
-    image: 'assets/duck.png',
-    cover: 'assets/cover-mobile.png'
+    image: 'assets/duck.png'
   },
   {
     id: 'business',
@@ -27,8 +26,7 @@ const projects = [
     url: '#/business',
     kind: 'ring',
     accent: '#f7c52e',
-    image: 'assets/ring-yellow.png',
-    cover: 'assets/cover-business.png'
+    image: 'assets/ring-yellow.png'
   },
   {
     id: 'dataviz',
@@ -41,8 +39,7 @@ const projects = [
     url: '#/dataviz',
     kind: 'fox',
     accent: '#18a8bd',
-    image: 'assets/fox.webp',
-    cover: 'assets/cover-dataviz.png',
+    image: 'assets/fox.png',
     layers: {
       base: 'assets/fox-base.png',
       chill: 'assets/fox-chill.png',
@@ -60,8 +57,7 @@ const projects = [
     url: '#/other',
     kind: 'ball',
     accent: '#4868f5',
-    image: 'assets/ball.webp',
-    cover: 'assets/cover-other.png'
+    image: 'assets/ball.png'
   }
 ];
 

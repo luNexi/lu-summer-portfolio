@@ -5,9 +5,35 @@ function makeWater(pool, opts) {
   const flatCanvas = cfg.flat || document.querySelector('#ripples');
   const withTitle = cfg.withTitle !== false;
   const wide=new Image(), tall=new Image(), title=new Image();
-  wide.src = cfg.wideSrc || 'assets/wide.jpg';
-  tall.src = cfg.tallSrc || 'assets/tall.jpg';
-  if (withTitle) title.src = 'assets/greeting.webp';
+  const wideSrc = cfg.wideSrc || 'assets/wide.jpg';
+  const tallSrc = cfg.tallSrc || 'assets/tall.jpg';
+  wide.decoding='async'; tall.decoding='async'; title.decoding='async';
+  if (withTitle) title.fetchPriority='high';
+  let wideStarted=false, tallStarted=false, titleStarted=false, bootStarted=false;
+  function loadImg(img, src, high){
+    if(high) img.fetchPriority='high';
+    img.src=src;
+    return img.decode().catch(()=>new Promise(res=>{
+      if(img.complete && img.naturalWidth) return res();
+      img.addEventListener('load',()=>res(),{once:true});
+      img.addEventListener('error',()=>res(),{once:true});
+    }));
+  }
+  function ensureOrientation(portrait){
+    if(portrait){
+      if(!tallStarted){
+        tallStarted=true;
+        return loadImg(tall, tallSrc, withTitle).then(()=>{if(ready&&W){resizeTexture();draw(0,0);}});
+      }
+      return tall.complete ? Promise.resolve() : tall.decode().catch(()=>{});
+    }else{
+      if(!wideStarted){
+        wideStarted=true;
+        return loadImg(wide, wideSrc, withTitle).then(()=>{if(ready&&W){resizeTexture();draw(0,0);}});
+      }
+      return wide.complete ? Promise.resolve() : wide.decode().catch(()=>{});
+    }
+  }
   const gl = canvas.getContext('webgl',{alpha:false, antialias:false, depth:false, preserveDrawingBuffer:false});
   let W,H,cols,rows,h,prev,field,ratio,acc=0,ready=false,render,resizeTexture;
   // The print beneath the moving surface contains the tiles (and optional greeting lettering).
@@ -19,8 +45,16 @@ function makeWater(pool, opts) {
     ctx.scale(basin.width/W,basin.height/H);
     ctx.imageSmoothingQuality='high';
     const portrait=W/H<1.12;
-    ctx.drawImage(portrait?tall:wide,0,0,W,H);
-    if (!withTitle) return;
+    const bgImg=portrait?tall:wide;
+    if(bgImg.naturalWidth){
+      ctx.drawImage(bgImg,0,0,W,H);
+    }else{
+      const g=ctx.createLinearGradient(0,0,0,H);
+      g.addColorStop(0,'#17a3e6');g.addColorStop(0.5,'#22bee9');g.addColorStop(1,'#34d4f2');
+      ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+      ensureOrientation(portrait);
+    }
+    if (!withTitle || !title.naturalWidth) return;
     const tw=Math.min(W*(portrait?.73:.437),H*.891);
     const th=tw*title.height/title.width;
     ctx.save();
@@ -300,7 +334,22 @@ function makeWater(pool, opts) {
   }
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();start()});
   canvas.addEventListener('webglcontextrestored',start);
-  const decodes = withTitle ? [wide.decode(),tall.decode(),title.decode()] : [wide.decode(),tall.decode()];
-  Promise.all(decodes).then(start).catch(()=>{if(wide.naturalWidth&&tall.naturalWidth&&(!withTitle||title.naturalWidth)){useCanvas();ready=true;if(W)resizeTexture()}});
-  return {resize,drop,draw};
+  function load(){
+    if(bootStarted)return;
+    bootStarted=true;
+    const initW=W||pool.clientWidth||window.innerWidth||1280;
+    const initH=H||pool.clientHeight||window.innerHeight||720;
+    const initPortrait=initW/Math.max(1,initH)<1.12;
+    const jobs=[ensureOrientation(initPortrait)];
+    if(withTitle && !titleStarted){
+      titleStarted=true;
+      jobs.push(loadImg(title, 'assets/greeting.png', true));
+    }
+    Promise.all(jobs).then(start).catch(()=>{
+      const bgImg=initPortrait?tall:wide;
+      if(bgImg.naturalWidth&&(!withTitle||title.naturalWidth)){useCanvas();ready=true;if(W)resizeTexture();}
+    });
+  }
+  if(!cfg.defer) load();
+  return {resize,drop,draw,load};
 }

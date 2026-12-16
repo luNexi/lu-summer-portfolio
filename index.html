@@ -6,6 +6,7 @@
 <title>Hi, I’m Lu. — Portfolio</title>
 <meta name="description" content="Lu’s design portfolio. Choose a pool float to explore the work.">
 <link rel="icon" href="assets/duck.png">
+<link rel="preload" as="image" href="assets/greeting.png">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="directory.css">
 <link rel="stylesheet" href="detail.css">
@@ -17,7 +18,7 @@
   <h1>Hi, I’m Lu.</h1>
   <div id="pebbles" aria-hidden="true"></div>
   <nav aria-label="泳池导航" id="swimmers"></nav>
-  <img class="palm-tree" src="assets/palm-tree.png" alt="" aria-hidden="true" draggable="false">
+  <img class="palm-tree" src="assets/palm-tree.png" alt="" aria-hidden="true" draggable="false" decoding="async" fetchpriority="high">
   <button id="scroll-down" class="scroll-cue" type="button" aria-label="向下进入小熊冲浪群岛目录">
     <span>冲浪地图</span>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
@@ -33,10 +34,10 @@
     <div id="map-bear" class="map-bear" aria-hidden="true"></div>
     <div id="map-pops" class="map-pops" aria-hidden="true"></div>
   </div>
-  <img class="map-palm" src="assets/palm-tree.png" alt="" aria-hidden="true" draggable="false">
+  <img class="map-palm" src="assets/palm-tree.png" alt="" aria-hidden="true" draggable="false" loading="lazy" decoding="async">
   <div class="map-hud-top">
     <button id="map-score" class="map-pill map-score" type="button" title="撞击水面小彩球收集！全部集齐后点击可重新投放">
-      <img src="assets/mini-ball-1.png" alt="" aria-hidden="true" draggable="false">
+      <img src="assets/mini-ball-1.png" alt="" aria-hidden="true" draggable="false" loading="lazy" decoding="async">
       <span id="map-score-text">彩球 0 / 5</span>
     </button>
     <button id="back-to-pool" class="map-pill back-pool-btn" type="button" aria-label="回到顶部">
