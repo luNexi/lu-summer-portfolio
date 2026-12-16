@@ -114,7 +114,7 @@ const islands=stationDefs.map((def,idx)=>{
 
 // Build 5 live collectible mini pool balls scattered in open water corridors
 const ballDefs=[
-  {src:'assets/mini-ball-1.png', lx:0.425, ly:0.155, px:0.63, py:0.127},
+  {src:'assets/mini-ball-1.png', lx:0.425, ly:0.195, px:0.63, py:0.165},
   {src:'assets/mini-ball-2.png', lx:0.655, ly:0.485, px:0.75, py:0.432},
   {src:'assets/mini-ball-3.png', lx:0.895, ly:0.765, px:0.84, py:0.74},
   {src:'assets/mini-ball-4.png', lx:0.325, ly:0.705, px:0.14, py:0.762},
@@ -383,6 +383,7 @@ let steerTarget=null;  // { x, y } when holding pointer on open water
 let nearIsland=null;   // closest island during manual surfing
 let mapVoyage=null;    // { mode:'hold'|'enter'|'exit', elapsed, dur, sx, sy, tx, ty, startHeading, endHeading, arc, landSplash }
 let topEdgePush=0;
+let dirEnteredAt=0;
 let revealTimers=[];
 let collectedCount=0;
 let navLock=false;
@@ -624,6 +625,9 @@ function openPostcard(){
     btn.addEventListener('click',()=>copyTextValue(btn.dataset.copy||'', btn));
   });
   postcardDlg.onclick=e=>{if(e.target===postcardDlg)postcardDlg.close();};
+  postcardDlg.onclose=()=>{
+    if(!dir.hidden) dir.focus({preventScroll:true});
+  };
 
   if(bottle.active){
     mapWater.drop(bottle.x, bottle.y, 44, 0.72);
@@ -1169,16 +1173,18 @@ function updateGame(dt){
     bear.x+=bear.vx*dt;
     bear.y+=bear.vy*dt;
 
-    // Soft bounce off edges; actively steering UP through the top horizon surfs right back to the Cover!
+    // Soft bounce off edges; deliberate steady push straight UP at the very top rim returns to Cover!
     const padX=bear.r+16, padTop=bear.r+22, padBot=bear.r+62;
     if(bear.x<padX){bear.x=padX;bear.vx=Math.abs(bear.vx)*0.45;}
     if(bear.x>W-padX){bear.x=W-padX;bear.vx=-Math.abs(bear.vx)*0.45;}
     if(bear.y>H-padBot){bear.y=H-padBot;bear.vy=-Math.abs(bear.vy)*0.45;}
-    const pushingUp=keys.up||(holdingWater&&steerTarget&&steerTarget.y<Math.max(96,H*0.13));
-    if(bear.y<=padTop+10 && pushingUp && window.__luVoyage && !window.__luVoyage.isTransitioning()){
-      bear.y=Math.max(padTop-10,bear.y);
+    const canExitUp=!fiesta && !(postcardDlg&&postcardDlg.open) && (performance.now()-dirEnteredAt>1200) && window.__luVoyage && !window.__luVoyage.isTransitioning();
+    const pushingKeyUp=keys.up && !keys.down && !keys.left && !keys.right;
+    const pushingRimUp=holdingWater && steerTarget && steerTarget.y<40;
+    if(canExitUp && bear.y<=padTop+5 && (pushingKeyUp||pushingRimUp)){
+      bear.y=Math.max(padTop-8,bear.y);
       topEdgePush+=dt;
-      if(topEdgePush>=0.12){
+      if(topEdgePush>=0.42){
         topEdgePush=0;
         keys.up=keys.down=keys.left=keys.right=false;
         holdingWater=false; steerTarget=null;
@@ -1315,8 +1321,8 @@ function updateGame(dt){
     b.x+=b.vx*dt; b.y+=b.vy*dt;
     b.angle+=(b.spin+b.vx*0.12)*dt;
 
-    // Bounce balls off edges
-    const mx=b.r+14, myTop=b.r+52, myBot=b.r+58;
+    // Bounce balls off edges (keep top balls comfortably clear of top horizon!)
+    const mx=b.r+14, myTop=b.r+74, myBot=b.r+58;
     if(b.x<mx){b.x=mx;b.vx=Math.abs(b.vx)*0.8;}
     if(b.x>W-mx){b.x=W-mx;b.vx=-Math.abs(b.vx)*0.8;}
     if(b.y<myTop){b.y=myTop;b.vy=Math.abs(b.vy)*0.8;}
@@ -1504,6 +1510,9 @@ window.addEventListener('keydown',e=>{
     e.preventDefault();
     navigateToStation(nearIsland);
     return;
+  }else if(k===' '&&!e.target?.closest('button,a')){
+    e.preventDefault();
+    return;
   }else handled=false;
   if(handled){
     e.preventDefault();
@@ -1568,6 +1577,8 @@ function getBearHome(){
 function prepareEntrance(fromBearXRatio){
   ensureDirectoryAssets();
   clearRevealTimers();
+  topEdgePush=0;
+  dirEnteredAt=performance.now()+800;
   autoTarget=null; steerTarget=null; holdingWater=false;
   if(nearIsland){nearIsland.el.classList.remove('is-near');nearIsland=null;}
   islands.forEach(is=>is.el.classList.remove('is-target','is-arrived'));
@@ -1657,6 +1668,8 @@ function prepareExitToPool(){
 function resetRevealed(){
   ensureDirectoryAssets();
   clearRevealTimers();
+  topEdgePush=0;
+  dirEnteredAt=performance.now();
   mapVoyage=null;
   dir.classList.remove('is-voyaging','is-exiting-up');
   dir.classList.add('is-revealed');

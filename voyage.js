@@ -32,6 +32,7 @@ resizeFX();
 
 let currentScreen=window.scrollY>window.innerHeight*0.45?1:0;
 let activeAnim=null;
+let lastAnimEndAt=0;
 let settleTimer=0;
 let edgeRippleAt=0;
 
@@ -213,6 +214,9 @@ function go(targetIdx, opts={}){
     }
     window.scrollTo({top:screenTop(target),behavior:'instant'});
     if(scrollCue)scrollCue.classList.toggle('is-hidden',target===1);
+    if(target===1){if(scrollCue)scrollCue.blur();dir.focus({preventScroll:true});}
+    else{const bp=document.getElementById('back-to-pool');if(bp)bp.blur();}
+    lastAnimEndAt=performance.now();
     return;
   }
 
@@ -237,7 +241,8 @@ function go(targetIdx, opts={}){
   const timers=[];
 
   if(goingDown){
-    if(scrollCue)scrollCue.classList.add('is-hidden');
+    if(scrollCue){scrollCue.blur();scrollCue.classList.add('is-hidden');}
+    dir.focus({preventScroll:true});
     let crossMs=310;
     if(!quick && window.__poolHero){
       const info=window.__poolHero.prepareExit();
@@ -295,8 +300,10 @@ function go(targetIdx, opts={}){
         window.scrollTo({top:anim.endY,behavior:'instant'});
         if(anim.goingDown){
           if(window.__poolHero)window.__poolHero.finishExit();
+          dir.focus({preventScroll:true});
         }else{
           if(window.__dirMap)window.__dirMap.finishExit();
+          const bp=document.getElementById('back-to-pool');if(bp)bp.blur();
           if(scrollCue)scrollCue.classList.remove('is-hidden');
         }
       }
@@ -310,6 +317,9 @@ function go(targetIdx, opts={}){
       fx.hidden=true;
       ctx.clearRect(0,0,fx.width,fx.height);
       activeAnim=null;
+      lastAnimEndAt=performance.now();
+      cooldownUntil=Math.max(cooldownUntil, lastAnimEndAt+420);
+      wheelAccum=0;
     }
   }
   anim.raf=requestAnimationFrame(step);
@@ -335,12 +345,18 @@ function onWheel(e){
   const dirSign=dy>0?1:-1;
   const gap=now-lastWheelAt;
 
-  // Absorb decaying macOS trackpad inertia tail after a snap has fired
+  // Absorb decaying macOS trackpad inertia tail AND brief post-landing bounce-back grace window!
+  if(now<lastAnimEndAt+420){
+    lastWheelAt=now;
+    lastAbsDy=absDy;
+    wheelAccum=0;
+    return;
+  }
   if(now<cooldownUntil){
-    if(dirSign===cooldownDir && gap<150 && absDy<=lastAbsDy+6){
+    if(dirSign===cooldownDir && gap<160 && absDy<=lastAbsDy+8){
       lastWheelAt=now;
       lastAbsDy=absDy;
-      cooldownUntil=Math.max(cooldownUntil, now+170);
+      cooldownUntil=Math.max(cooldownUntil, now+200);
       return;
     }
     if(activeAnim)return;
@@ -352,20 +368,20 @@ function onWheel(e){
     return;
   }
 
-  if(gap>160 || (wheelAccum!==0 && Math.sign(wheelAccum)!==dirSign)){
+  if(gap>180 || (wheelAccum!==0 && Math.sign(wheelAccum)!==dirSign)){
     wheelAccum=0;
   }
   wheelAccum+=dy;
   lastWheelAt=now;
   lastAbsDy=absDy;
 
-  if(Math.abs(wheelAccum)>=20){
+  if(Math.abs(wheelAccum)>=48){
     const stepDir=wheelAccum>0?1:-1;
     wheelAccum=0;
     const next=clamp(currentScreen+stepDir,0,1);
     if(next!==currentScreen){
       cooldownDir=stepDir;
-      cooldownUntil=now+960;
+      cooldownUntil=now+1250;
       go(next);
     }else if(now-edgeRippleAt>360){
       // Gentle playful ocean ripple at the top/bottom boundary so scrolling feels alive
@@ -432,17 +448,19 @@ window.addEventListener('keydown',e=>{
 // ========== Scrollbar-Drag Guard & Resize / Back-Button Alignment ==========
 window.addEventListener('scroll',()=>{
   if(!isHomeMode()||activeAnim)return;
+  if(performance.now()-lastAnimEndAt<260)return;
   const y=window.scrollY, h=dir.offsetTop||window.innerHeight;
   if(scrollCue)scrollCue.classList.toggle('is-hidden',y>70);
   clearTimeout(settleTimer);
-  if(y>14&&y<h-14){
+  if(y>24&&y<h-24){
     settleTimer=setTimeout(()=>{
       if(!isHomeMode()||activeAnim)return;
       const ny=window.scrollY, nh=dir.offsetTop||window.innerHeight;
-      if(ny>10&&ny<nh-10){
-        go(ny>nh*0.45?1:0,{quick:true});
+      if(ny>20&&ny<nh-20){
+        const target=currentScreen===1?(ny<nh*0.38?0:1):(ny>nh*0.62?1:0);
+        go(target,{quick:true});
       }
-    },180);
+    },220);
   }else{
     currentScreen=y>=h*0.5?1:0;
   }
@@ -459,8 +477,10 @@ window.addEventListener('poolreturn',e=>{
   clearTimeout(settleTimer);
   const restoredY=typeof e.detail?.y==='number'?e.detail.y:window.scrollY;
   currentScreen=restoredY>(dir.offsetTop||window.innerHeight)*0.45?1:0;
+  lastAnimEndAt=performance.now();
   window.scrollTo({top:screenTop(currentScreen),behavior:'instant'});
   if(scrollCue)scrollCue.classList.toggle('is-hidden',currentScreen===1);
+  if(currentScreen===1)dir.focus({preventScroll:true});
 });
 
 window.__luVoyage={

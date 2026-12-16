@@ -103,6 +103,7 @@ history.scrollRestoration='manual';
 const path=()=>location.hash.slice(2).split('/');
 function route(restore){
   if(viewer.open)viewer.close();
+  const pc=$('postcard-dialog');if(pc&&pc.open)pc.close();
   const [id,part]=path();
   const p=chapters.find(c=>c.id===id);
   const idx=p&&works[p.id][Number(part)-1]?Number(part)-1:0;
