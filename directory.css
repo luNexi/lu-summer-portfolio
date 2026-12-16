@@ -1,0 +1,356 @@
+/* ========== Hero Bottom Scroll Cue ========== */
+.scroll-cue{
+  position:absolute;left:50%;bottom:clamp(16px,2.8vh,28px);z-index:14;
+  transform:translateX(-50%);
+  display:inline-flex;align-items:center;gap:7px;
+  padding:9px 18px 9px 20px;border-radius:999px;
+  color:#fffef8;font-size:.94rem;font-weight:700;letter-spacing:.05em;
+  background:rgba(10,126,204,.28);
+  border:1.5px solid rgba(255,255,255,.68);
+  backdrop-filter:blur(12px) saturate(145%);
+  -webkit-backdrop-filter:blur(12px) saturate(145%);
+  box-shadow:0 8px 22px rgba(4,92,168,.24),inset 0 1px 0 rgba(255,255,255,.45);
+  transition:transform .28s cubic-bezier(.34,1.56,.64,1),background .24s ease,opacity .34s ease,box-shadow .28s ease;
+  animation:cue-float 2.6s ease-in-out infinite;
+}
+.scroll-cue svg{width:18px;height:18px;animation:cue-chevron 1.8s ease-in-out infinite}
+.scroll-cue:hover{
+  background:rgba(10,140,222,.44);
+  box-shadow:0 12px 28px rgba(4,92,168,.32),inset 0 1px 0 rgba(255,255,255,.68);
+  animation-play-state:paused;
+  transform:translateX(-50%) translateY(-2px) scale(1.04);
+}
+.scroll-cue.is-hidden{
+  opacity:0;pointer-events:none;transform:translateX(-50%) translateY(14px);
+}
+@keyframes cue-float{
+  0%,100%{transform:translateX(-50%) translateY(0)}
+  50%{transform:translateX(-50%) translateY(5px)}
+}
+@keyframes cue-chevron{
+  0%,100%{transform:translateY(-1px)}
+  50%{transform:translateY(3px)}
+}
+
+/* ========== Interactive Bear Surfing Islands Directory (#directory) ========== */
+#directory{
+  position:relative;
+  width:100%;height:100vh;height:100dvh;min-height:min(620px,100svh);
+  margin:0;padding:0;isolation:isolate;overflow:hidden;
+  background:#22bce8;
+  user-select:none;-webkit-user-select:none;
+  touch-action:pan-y pinch-zoom;
+  outline:none;
+}
+#map-surface,#map-ripples,#map-fx{
+  position:absolute;inset:0;width:100%;height:100%;
+  display:block;pointer-events:none;
+}
+#map-surface,#map-ripples{z-index:1}
+#map-fx{z-index:2}
+
+/* Main Interactive Stage */
+.map-stage{
+  position:absolute;inset:0;z-index:4;
+  cursor:pointer;
+}
+.map-balls,.map-islands,.map-pops{
+  position:absolute;inset:0;pointer-events:none;
+}
+.map-balls{z-index:2}
+.map-islands{z-index:3}
+.map-bear{z-index:5}
+.map-pops{z-index:7}
+
+/* Overhanging Top-Right Palm Canopy (echoing cover & Nano Banana map) */
+.map-palm{
+  position:absolute;top:0;right:0;z-index:8;
+  width:min(20vw,32vh,355px);height:auto;
+  pointer-events:none;
+  transform-origin:96% 4%;
+  filter:drop-shadow(-8px 14px 10px rgba(8,108,186,.24));
+  animation:palm-sway 7.2s ease-in-out infinite;
+  transition:transform .62s cubic-bezier(.22,1,.36,1),opacity .45s ease;
+}
+#directory.is-voyaging .map-palm{
+  transition:none;
+  transform:translate3d(14px,-20px,0) rotate(2.8deg);
+  opacity:.72;
+}
+#directory.is-exiting-up .map-palm{
+  transform:translate3d(10px,18px,0) rotate(-2.2deg);
+  opacity:.78;
+}
+@media(orientation:portrait){
+  .map-palm{width:min(34vw,265px)}
+}
+
+/* ========== 5 Hand-Painted Interactive Islands ========== */
+.map-island{
+  position:absolute;left:0;top:0;
+  width:var(--iw,260px);
+  padding:0;border:0;background:none;
+  pointer-events:auto;cursor:pointer;
+  transform:translate3d(calc(var(--ix,0px) - 50%),calc(var(--iy,0px) - 50%),0);
+  will-change:transform;
+  outline:none;
+}
+.map-island .island-body{
+  position:relative;display:block;width:100%;
+  opacity:0;
+  transform:translateY(36px) scale(.80);
+  transition:
+    opacity .52s cubic-bezier(.22,1,.36,1) var(--istagger,0ms),
+    transform .78s cubic-bezier(.22,1.34,.36,1) var(--istagger,0ms);
+}
+#directory.is-voyaging .map-island .island-body{
+  transition:none!important;
+  opacity:0;
+  transform:translateY(36px) scale(.80);
+}
+#directory.is-revealed .map-island .island-body{
+  opacity:1;
+  transform:translateY(0) scale(1);
+}
+#directory.is-exiting-up .map-island .island-body{
+  opacity:.24;
+  transform:translateY(26px) scale(.91);
+  transition:opacity .36s ease,transform .42s cubic-bezier(.4,0,.2,1);
+}
+.map-island .island-float{
+  display:block;width:100%;
+  transition:scale .28s ease,translate .28s ease,filter .3s ease;
+  filter:drop-shadow(6px 12px 1.5px rgba(8,108,196,.29));
+  animation:island-bob var(--ibob,4.8s) ease-in-out var(--iphase,0s) infinite;
+}
+.map-island .island-art,.map-island img{
+  display:block;width:100%;height:auto;
+  pointer-events:none;
+}
+@keyframes island-bob{
+  0%,100%{transform:translate3d(0,0,0) rotate(-.5deg)}
+  50%{transform:translate3d(0,-5px,0) rotate(.6deg)}
+}
+
+/* Hover / Focus / Target / Proximity lively reactions */
+.map-island:hover .island-float,
+.map-island:focus-visible .island-float,
+.map-island.is-target .island-float,
+.map-island.is-near .island-float{
+  animation-play-state:paused;
+  translate:0 -4px;scale:1.05;
+  filter:drop-shadow(8px 18px 4px rgba(6,98,184,.44)) brightness(1.03);
+}
+.map-island.is-arrived .island-float{
+  animation:island-cheer .46s cubic-bezier(.34,1.56,.64,1) both;
+}
+@keyframes island-cheer{
+  0%{transform:translate3d(0,-9px,0) scale(1.075)}
+  45%{transform:translate3d(0,-16px,0) scale(1.13)}
+  100%{transform:translate3d(0,-6px,0) scale(1.06)}
+}
+
+/* Option A Proximity CTA Pill (pops up when manually surfing close to an island!) */
+.island-enter-btn{
+  position:absolute;left:50%;bottom:-14px;z-index:6;
+  display:inline-flex;align-items:center;gap:5px;
+  padding:8px 16px;border-radius:999px;
+  background:#fffdf4;color:#115c9f;
+  border:2.5px solid #3a3854;
+  box-shadow:2px 5px 0 rgba(10,118,206,.42);
+  font-size:clamp(.86rem,1.08vw,1rem);font-weight:800;letter-spacing:.03em;
+  white-space:nowrap;
+  opacity:0;pointer-events:none;
+  transform:translate(-50%,10px) scale(.84);
+  transition:
+    opacity .22s ease,
+    transform .32s cubic-bezier(.34,1.56,.64,1),
+    background .2s ease;
+}
+.island-enter-btn svg{width:15px;height:15px;flex:0 0 auto}
+.map-island.is-near .island-enter-btn{
+  opacity:1;pointer-events:auto;
+  transform:translate(-50%,0) scale(1);
+}
+.map-island.is-near .island-enter-btn:hover{
+  background:#ffd447;color:#2e2b45;
+  transform:translate(-50%,-2px) scale(1.06);
+}
+
+/* ========== Collectible Mini Pool Balls ========== */
+.map-ball{
+  position:absolute;left:0;top:0;
+  width:var(--bsize,44px);height:var(--bsize,44px);
+  border-radius:50%;pointer-events:none;
+  will-change:transform,opacity;
+  opacity:0;
+  transition:opacity .48s ease .24s;
+}
+#directory.is-voyaging .map-ball{transition:none!important;opacity:0}
+#directory.is-revealed .map-ball{opacity:1}
+#directory.is-exiting-up .map-ball{opacity:.25;transition:opacity .32s ease}
+.map-ball .mini-shadow{
+  position:absolute;left:30%;top:36%;width:72%;height:72%;
+  border-radius:50%;background:rgba(10,110,206,.50);
+}
+.map-ball .mini-halo{
+  position:absolute;inset:4%;border-radius:50%;
+  background:rgba(46,184,252,.44);
+  transition:box-shadow .3s ease,background .3s ease;
+}
+.map-ball.is-collected .mini-halo{
+  background:rgba(255,226,96,.48);
+  box-shadow:0 0 0 2.5px rgba(255,248,204,.9),0 0 14px rgba(255,214,68,.75);
+}
+.map-ball > img{
+  position:absolute;inset:15%;width:70%;height:70%;display:block;
+  transform:rotate(var(--bangle,0deg));
+  transform-origin:50% 50%;
+}
+
+/* ========== Live 7-Layer Playable Surfer Bear ========== */
+.map-bear{
+  position:absolute;left:0;top:0;
+  width:var(--bear-size,168px);height:var(--bear-size,168px);
+  pointer-events:none;
+  will-change:transform;
+}
+.map-bear .bear-rot{
+  position:relative;width:100%;height:100%;
+  transform:rotate(var(--bear-angle,0deg));
+  transform-origin:50% 50%;
+  filter:drop-shadow(calc(var(--bear-size,168px)*.052) calc(var(--bear-size,168px)*.095) 1px rgba(8,108,196,.52));
+  will-change:transform;
+}
+.map-bear .rig{position:relative;width:100%;height:100%}
+.map-bear .rig-bounce{
+  position:absolute;inset:0;width:100%;height:100%;
+  transform-origin:48% 52%;will-change:transform;
+}
+.map-bear .layer{
+  position:absolute;inset:0;width:100%;height:100%;
+  display:block;pointer-events:none;
+}
+.map-bear .bear-foot-l{transform-origin:62.9% 22.1%;will-change:transform}
+.map-bear .bear-foot-r{transform-origin:75.4% 35.4%;will-change:transform}
+.map-bear .bear-shorts{transform-origin:53.6% 41.4%;will-change:transform}
+.map-bear .bear-paw-l{transform-origin:25.5% 58.9%;will-change:transform}
+.map-bear .bear-paw-r{transform-origin:37.5% 71.1%;will-change:transform}
+.map-bear .bear-head-grp{
+  position:absolute;inset:0;width:100%;height:100%;
+  transform-origin:43.8% 51.3%;will-change:transform;pointer-events:none;
+}
+.map-bear .bear-fx{overflow:visible;will-change:opacity,transform}
+
+/* Floating +1 / Celebration Pops */
+.map-pop{
+  position:absolute;left:0;top:0;
+  padding:4px 12px;border-radius:999px;
+  background:#fffdf4;color:#f07c00;
+  border:2px solid #3a3854;
+  box-shadow:2px 4px 0 rgba(10,118,206,.34);
+  font-size:.95rem;font-weight:800;white-space:nowrap;
+  transform:translate(-50%,-50%);
+  animation:pop-float 1.05s cubic-bezier(.22,1,.36,1) forwards;
+}
+.map-pop.is-win{
+  background:#ffd84d;color:#2e2b45;font-size:1.12rem;padding:7px 18px;
+}
+@keyframes pop-float{
+  0%{opacity:0;transform:translate(-50%,-20%) scale(.6)}
+  20%{opacity:1;transform:translate(-50%,-75%) scale(1.12)}
+  75%{opacity:1;transform:translate(-50%,-135%) scale(1)}
+  100%{opacity:0;transform:translate(-50%,-185%) scale(.92)}
+}
+
+/* ========== Minimal Pure-Chinese Hand-Painted HUD ========== */
+.map-hud-top{
+  position:absolute;top:clamp(16px,2.4vh,26px);right:clamp(16px,2.8vw,34px);z-index:12;
+  display:flex;align-items:center;gap:10px;
+  opacity:0;transform:translateY(-14px);
+  transition:opacity .42s ease .30s,transform .56s cubic-bezier(.22,1.18,.36,1) .30s;
+}
+#directory.is-voyaging .map-hud-top{transition:none!important;opacity:0;transform:translateY(-14px)}
+#directory.is-revealed .map-hud-top{opacity:1;transform:translateY(0)}
+#directory.is-exiting-up .map-hud-top{opacity:0;transform:translateY(-10px);transition:opacity .26s ease,transform .30s ease}
+.map-pill{
+  display:inline-flex;align-items:center;gap:7px;
+  padding:8px 16px;border-radius:999px;
+  background:rgba(255,253,245,.95);
+  border:2.5px solid #3a3854;
+  color:#115c9f;font-size:.92rem;font-weight:800;letter-spacing:.03em;
+  box-shadow:2px 4px 0 rgba(10,118,206,.36);
+  transition:transform .28s cubic-bezier(.34,1.56,.64,1),background .22s ease,box-shadow .24s ease;
+}
+.map-pill:hover{
+  transform:translateY(-2px) scale(1.03);
+  background:#ffffff;
+  box-shadow:2px 6px 0 rgba(10,118,206,.42);
+}
+.map-pill:active{transform:translateY(0) scale(.97)}
+.map-score img{width:20px;height:20px;object-fit:contain;display:block}
+.map-score.is-bump{animation:score-pop .38s cubic-bezier(.34,1.56,.64,1)}
+.map-score.is-complete{background:#ffe156;color:#2e2b45}
+@keyframes score-pop{
+  0%{transform:scale(1)}
+  45%{transform:scale(1.16) rotate(-3deg)}
+  100%{transform:scale(1)}
+}
+.back-pool-btn svg{width:16px;height:16px;transition:transform .26s ease}
+.back-pool-btn:hover svg{transform:translateY(-2px)}
+
+.map-hint{
+  position:absolute;left:50%;bottom:clamp(14px,2.4vh,24px);z-index:12;
+  transform:translate(-50%,14px);
+  opacity:0;
+  transition:opacity .44s ease .36s,transform .56s cubic-bezier(.22,1.18,.36,1) .36s;
+  padding:8px 18px;border-radius:999px;
+  background:rgba(10,108,192,.34);
+  border:1.5px solid rgba(255,255,255,.72);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  color:#fffef6;font-size:clamp(.78rem,1.02vw,.92rem);font-weight:700;letter-spacing:.03em;
+  white-space:nowrap;max-width:calc(100vw - 28px);overflow:hidden;text-overflow:ellipsis;
+  pointer-events:none;
+  box-shadow:0 6px 18px rgba(4,92,168,.20);
+}
+#directory.is-voyaging .map-hint{transition:none!important;opacity:0;transform:translate(-50%,14px)}
+#directory.is-revealed .map-hint{opacity:1;transform:translate(-50%,0)}
+#directory.is-exiting-up .map-hint{opacity:0;transform:translate(-50%,10px);transition:opacity .24s ease,transform .28s ease}
+
+@media(max-width:640px){
+  .map-hud-top{top:14px;right:14px;gap:8px}
+  .map-pill{padding:7px 12px;font-size:.84rem;border-width:2px}
+  .map-hint{font-size:.76rem;padding:7px 14px}
+}
+
+@media(prefers-reduced-motion:reduce){
+  .scroll-cue,.scroll-cue svg,
+  .map-palm,.map-island .island-float{animation:none!important}
+  .map-island .island-body,.map-ball,.map-hud-top,.map-hint{opacity:1!important;transform:none!important;transition:none!important}
+  .map-hint{transform:translateX(-50%)!important}
+}
+
+@media(max-height:600px) and (orientation:landscape){
+ .map-hud-top{top:10px;right:12px;gap:6px}
+ .map-pill{padding:5px 9px;font-size:12px;border-width:1.5px}
+ .map-hint{bottom:6px;font-size:11px;padding:4px 9px}
+ .map-score img{width:15px;height:15px}
+}
+@media(max-width:640px){
+ .map-hint{padding:6px 12px;font-size:clamp(10px,2.95vw,13px)}
+ .map-hud-top{top:12px;right:12px;gap:6px}
+ .map-pill{padding:6px 10px;font-size:12px}
+ .island-enter-btn{font-size:12px;padding:5px 10px}
+}
+
+/* Short glints at the waterline, fixed relative to each floating ball. */
+.map-ball .mini-halo:after,.map-ball .mini-halo:before{
+  content:"";position:absolute;border-radius:50%;inset:29% -9% 2%;
+  border:2px solid transparent;border-bottom-color:rgba(255,255,250,.94);
+  transform:rotate(13deg)
+}
+.map-ball .mini-halo:after{inset:29% -2% 0 9%;transform:rotate(-42deg)}
+@media(max-height:460px) and (orientation:landscape){
+  .map-hint{display:none}
+}
+@media(hover:none){.map-island:hover:not(.is-target,.is-near) .island-float{scale:1;translate:none}}

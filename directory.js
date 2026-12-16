@@ -1,0 +1,1223 @@
+(()=>{
+'use strict';
+const dir=document.getElementById('directory');
+const stage=document.getElementById('map-stage');
+const islandsHost=document.getElementById('map-islands');
+const ballsHost=document.getElementById('map-balls');
+const bearHost=document.getElementById('map-bear');
+const popsHost=document.getElementById('map-pops');
+const fxCanvas=document.getElementById('map-fx');
+const scrollCue=document.getElementById('scroll-down');
+const backBtn=document.getElementById('back-to-pool');
+const scoreBtn=document.getElementById('map-score');
+const scoreText=document.getElementById('map-score-text');
+if(!dir||!stage||!islandsHost||!bearHost||!fxCanvas)return;
+
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const range=(a,b)=>a+Math.random()*(b-a);
+const normAngle=a=>{while(a>Math.PI)a-=Math.PI*2;while(a<-Math.PI)a+=Math.PI*2;return a;};
+
+// Initialize dedicated live WebGL water surface for the Surfing Islands map!
+const mapWater=makeWater(dir,{
+  canvas:document.getElementById('map-surface'),
+  flat:document.getElementById('map-ripples'),
+  wideSrc:'assets/map-water.jpg',
+  tallSrc:'assets/map-water-tall.jpg',
+  sunlight:0.78,
+  withTitle:false
+});
+const fxCtx=fxCanvas.getContext('2d');
+
+// 5 Crisp Standalone Hand-Painted Island PNG Sprites (no SVG sheet clipping!)
+const byId=id=>projects.find(p=>p.id===id);
+const stationDefs=[
+  {
+    id:'mobile', title:byId('mobile')?.title||'移动端设计', url:byId('mobile')?.url||'#/mobile',
+    img:'assets/island-mobile.png', aspect:454/324, scale:1.0,
+    lx:0.20, ly:0.25, dockL:[0.095, 0.11],
+    px:0.28, py:0.20, dockP:[0.135, 0.08]
+  },
+  {
+    id:'dataviz', title:byId('dataviz')?.title||'可视化设计', url:byId('dataviz')?.url||'#/dataviz',
+    img:'assets/island-dataviz.png', aspect:446/335, scale:1.0,
+    lx:0.61, ly:0.23, dockL:[-0.085, 0.12],
+    px:0.73, py:0.28, dockP:[-0.14, 0.075]
+  },
+  {
+    id:'web', title:(typeof siteEntry!=='undefined'?siteEntry.title:'Web设计'),
+    url:(typeof siteEntry!=='undefined'?siteEntry.url:''), isExternal:true,
+    img:'assets/island-web.png', aspect:962/776, scale:0.88,
+    lx:0.84, ly:0.50, dockL:[-0.10, 0.05],
+    px:0.75, py:0.56, dockP:[-0.15, 0.045]
+  },
+  {
+    id:'other', title:byId('other')?.title||'设计杂集', url:byId('other')?.url||'#/other',
+    img:'assets/island-other.png', aspect:513/314, scale:1.06,
+    lx:0.635, ly:0.785, dockL:[-0.075, -0.105],
+    px:0.52, py:0.825, dockP:[-0.045, -0.095]
+  },
+  {
+    id:'business', title:byId('business')?.title||'B端设计', url:byId('business')?.url||'#/business',
+    img:'assets/island-business.png', aspect:921/736, scale:1.04,
+    lx:0.205, ly:0.76, dockL:[0.105, -0.09],
+    px:0.26, py:0.59, dockP:[0.15, 0.04]
+  }
+];
+
+// Build interactive island DOM buttons (stagger ordered top-to-bottom as bear dives in!)
+const islandStaggers={mobile:0, dataviz:75, web:145, business:215, other:275};
+const islands=stationDefs.map((def,idx)=>{
+  const el=document.createElement('button');
+  el.type='button';
+  el.className='map-island';
+  el.dataset.id=def.id;
+  el.setAttribute('aria-label','划水前往'+def.title);
+  const staggerMs=islandStaggers[def.id]??(idx*75);
+  el.style.setProperty('--istagger',staggerMs+'ms');
+  el.style.setProperty('--ibob',(4.6+idx*0.36)+'s');
+  el.style.setProperty('--iphase',(-idx*0.95)+'s');
+  el.innerHTML=`
+    <span class="island-body">
+      <span class="island-float">
+        <img class="island-art" src="${def.img}" alt="${def.title}" draggable="false">
+      </span>
+      <span class="island-enter-btn" role="button" tabindex="-1">
+        <span>进入查看</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg>
+      </span>
+    </span>`;
+  islandsHost.append(el);
+  const st={
+    ...def, el, enterBtn:el.querySelector('.island-enter-btn'),
+    x:0, y:0, w:260, h:190, r:90, dockX:0, dockY:0,
+    hover:false, ripplePhase:idx*1.3
+  };
+  el.addEventListener('pointerenter',()=>{
+    st.hover=true;
+    mapWater.drop(st.x,st.y+st.h*0.14,st.r*0.7,0.34);
+  });
+  el.addEventListener('pointerleave',()=>{st.hover=false;});
+  el.addEventListener('click',e=>{
+    e.stopPropagation();
+    // Clicking the popped-up proximity CTA pill enters immediately!
+    if(e.target.closest('.island-enter-btn')){
+      navigateToStation(st);
+      return;
+    }
+    dispatchBearTo(st);
+  });
+  return st;
+});
+
+// Build 5 live collectible mini pool balls scattered in open water corridors
+const ballDefs=[
+  {src:'assets/mini-ball-1.png', lx:0.425, ly:0.155, px:0.63, py:0.127},
+  {src:'assets/mini-ball-2.png', lx:0.655, ly:0.485, px:0.75, py:0.432},
+  {src:'assets/mini-ball-3.png', lx:0.895, ly:0.765, px:0.84, py:0.74},
+  {src:'assets/mini-ball-4.png', lx:0.325, ly:0.705, px:0.14, py:0.762},
+  {src:'assets/mini-ball-5.png', lx:0.105, ly:0.495, px:0.15, py:0.382}
+];
+const mapBalls=ballDefs.map((bd,i)=>{
+  const el=document.createElement('div');
+  el.className='map-ball';
+  el.innerHTML=`<span class="mini-shadow"></span><span class="mini-halo"></span><img src="${bd.src}" alt="" draggable="false">`;
+  ballsHost.append(el);
+  return {
+    ...bd, el, x:0, y:0, vx:0, vy:0, size:42, r:21,
+    angle:range(0,360), spin:range(-16,16),
+    driftAng:range(0,Math.PI*2), driftTimer:range(1,3),
+    collected:false, cooldown:0, phase:i*1.2
+  };
+});
+
+// Build our live 7-layer animated Surfer Bear rig (with unique SVG IDs so zero collision with hero pool!)
+function makeMapBearRig(){
+  const rotWrap=document.createElement('div');
+  rotWrap.className='bear-rot';
+  const rig=document.createElement('div');
+  rig.className='rig';
+  const bounce=document.createElement('div');
+  bounce.className='rig-bounce';
+
+  const mkImg=(src,cls)=>{
+    const img=new Image();img.decoding='sync';img.src=src;img.alt='';img.draggable=false;img.className='layer '+cls;
+    return img;
+  };
+  const L=(typeof siteEntry!=='undefined'&&siteEntry.layers)||{};
+  const boardImg  = mkImg(L.board  ||'assets/bear-board.png',  'bear-board');
+  const footLImg  = mkImg(L.footL  ||'assets/bear-foot-l.png', 'bear-foot-l');
+  const footRImg  = mkImg(L.footR  ||'assets/bear-foot-r.png', 'bear-foot-r');
+  const shortsImg = mkImg(L.shorts ||'assets/bear-shorts.png', 'bear-shorts');
+  const pawLImg   = mkImg(L.pawL   ||'assets/bear-paw-l.png',  'bear-paw-l');
+  const pawRImg   = mkImg(L.pawR   ||'assets/bear-paw-r.png',  'bear-paw-r');
+
+  const headGrp=document.createElement('div');
+  headGrp.className='bear-head-grp';
+  const headImg=mkImg(L.head||'assets/bear-head.png','bear-head');
+
+  const faceSvg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  faceSvg.setAttribute('viewBox','0 0 560 560');
+  faceSvg.setAttribute('aria-hidden','true');
+  faceSvg.setAttribute('class','layer bear-face');
+  faceSvg.innerHTML=`
+    <defs>
+      <clipPath id="map-bear-lens-clip">
+        <rect x="-68" y="-20" width="50" height="34" rx="13"/>
+        <rect x="18" y="-20" width="50" height="34" rx="13"/>
+      </clipPath>
+      <radialGradient id="map-bear-gum-grad" cx="34%" cy="30%" r="68%">
+        <stop offset="0%" stop-color="#ffdce8" stop-opacity="0.96"/>
+        <stop offset="52%" stop-color="#ff8fb6" stop-opacity="0.88"/>
+        <stop offset="100%" stop-color="#f2578e" stop-opacity="0.92"/>
+      </radialGradient>
+    </defs>
+    <g transform="translate(197.3 336.1) rotate(22.94)">
+      <g class="mb-blush" opacity="0">
+        <ellipse cx="-69" cy="36" rx="19" ry="13" fill="#ff6688" opacity="0.46"/>
+        <ellipse cx="69" cy="36" rx="19" ry="13" fill="#ff6688" opacity="0.46"/>
+      </g>
+      <g clip-path="url(#map-bear-lens-clip)" opacity="0.82">
+        <g class="mb-sheen" transform="translate(-140 0)">
+          <polygon points="-24,-34 4,-34 -16,34 -44,34" fill="#fffdf6" opacity="0.72"/>
+          <polygon points="10,-34 22,-34 2,34 -10,34" fill="#fffdf6" opacity="0.45"/>
+        </g>
+      </g>
+      <g class="mb-mouth-chill" opacity="0">
+        <ellipse cx="1" cy="54" rx="22" ry="17" fill="#fcebd8"/>
+        <path d="M-15 44 Q-7.5 54 0 47 Q7.5 54 15 44" fill="none" stroke="#36324c" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      <g class="mb-mouth-o" opacity="0">
+        <ellipse cx="1" cy="54" rx="22" ry="17" fill="#fcebd8"/>
+        <ellipse cx="1" cy="51" rx="7.6" ry="8.4" fill="#e6677e" stroke="#36324c" stroke-width="4.4"/>
+      </g>
+      <g class="mb-bubble" transform="translate(1 56) scale(0)" opacity="0">
+        <circle cx="0" cy="24" r="22" fill="url(#map-bear-gum-grad)" stroke="#3e3654" stroke-width="4.0"/>
+        <path d="M-10 17 Q-6 10 3 10" fill="none" stroke="#fff9fc" stroke-width="4.4" stroke-linecap="round" opacity="0.92"/>
+        <circle cx="-11" cy="24" r="2.6" fill="#fff9fc" opacity="0.88"/>
+      </g>
+      <g class="mb-pop" transform="translate(1 78)" opacity="0">
+        <g stroke="#ff6c9f" stroke-width="5.2" stroke-linecap="round">
+          <line x1="0" y1="-26" x2="0" y2="-44"/>
+          <line x1="22" y1="-15" x2="36" y2="-25"/>
+          <line x1="25" y1="10" x2="41" y2="16"/>
+          <line x1="-22" y1="-15" x2="-36" y2="-25"/>
+          <line x1="-25" y1="10" x2="-41" y2="16"/>
+          <line x1="0" y1="26" x2="0" y2="42"/>
+        </g>
+      </g>
+    </g>`;
+  headGrp.append(headImg,faceSvg);
+
+  const fxSvg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  fxSvg.setAttribute('viewBox','0 0 560 560');
+  fxSvg.setAttribute('aria-hidden','true');
+  fxSvg.setAttribute('class','layer bear-fx');
+  fxSvg.innerHTML=`
+    <g transform="translate(392 54)">
+      <g class="mb-splash-l" opacity="0">
+        <path d="M-26 10 Q-4 -8 22 4" fill="none" stroke="#fffef6" stroke-width="6.4" stroke-linecap="round"/>
+        <circle cx="34" cy="-2" r="5.5" fill="#fffef6"/>
+      </g>
+    </g>
+    <g transform="translate(496 196)">
+      <g class="mb-splash-r" opacity="0">
+        <path d="M-10 -28 Q10 -8 0 20" fill="none" stroke="#fffef6" stroke-width="6.4" stroke-linecap="round"/>
+        <circle cx="16" cy="0" r="5.5" fill="#fffef6"/>
+      </g>
+    </g>
+    <g transform="translate(122 216)">
+      <g class="mb-note-1" opacity="0">
+        <path d="M-4 14 L-4 -14 L15 -19 L15 8" fill="none" stroke="#3a3552" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <ellipse cx="-10" cy="15" rx="8.5" ry="6.2" transform="rotate(-22 -10 15)" fill="#3a3552"/>
+        <ellipse cx="9" cy="10" rx="8.5" ry="6.2" transform="rotate(-22 9 10)" fill="#3a3552"/>
+        <path d="M-4 14 L-4 -14 L15 -19 L15 8" fill="none" stroke="#ffe14d" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <ellipse cx="-10" cy="15" rx="5.8" ry="4.0" transform="rotate(-22 -10 15)" fill="#ffe14d"/>
+        <ellipse cx="9" cy="10" rx="5.8" ry="4.0" transform="rotate(-22 9 10)" fill="#ffe14d"/>
+      </g>
+    </g>
+    <g transform="translate(166 168)">
+      <g class="mb-note-2" opacity="0">
+        <path d="M0 14 L0 -14 Q11 -13 13 -4" fill="none" stroke="#3a3552" stroke-width="8.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <ellipse cx="-6" cy="15" rx="8.2" ry="6.0" transform="rotate(-20 -6 15)" fill="#3a3552"/>
+        <path d="M0 14 L0 -14 Q11 -13 13 -4" fill="none" stroke="#fff7dc" stroke-width="4.0" stroke-linecap="round" stroke-linejoin="round"/>
+        <ellipse cx="-6" cy="15" rx="5.6" ry="3.8" transform="rotate(-20 -6 15)" fill="#fff7dc"/>
+      </g>
+    </g>`;
+
+  bounce.append(boardImg,footLImg,footRImg,shortsImg,pawLImg,pawRImg,headGrp,fxSvg);
+  rig.append(bounce);
+  rotWrap.append(rig);
+  bearHost.append(rotWrap);
+
+  const qf=s=>faceSvg.querySelector(s), qx=s=>fxSvg.querySelector(s);
+  const elBlush=qf('.mb-blush'), elSheen=qf('.mb-sheen');
+  const elMouthCh=qf('.mb-mouth-chill'), elMouthO=qf('.mb-mouth-o');
+  const elBubble=qf('.mb-bubble'), elPop=qf('.mb-pop');
+  const elSplashL=qx('.mb-splash-l'), elSplashR=qx('.mb-splash-r');
+  const elNote1=qx('.mb-note-1'), elNote2=qx('.mb-note-2');
+
+  let kickPhase=0, paddlePhase=0, groovePhase=0;
+  let kickAmp=0.45, paddleAmp=0.45, headAmp=0.55;
+  let chillAmt=0, oAmt=0, blushAmt=0, noteVis=0;
+  let idleT=0, bubbleActive=false, bubbleT=0, popT=0, bounceT=0;
+  let sheenT=0, sheenWait=2.2, note1T=0, note2T=0.5;
+
+  function triggerBounce(s=1){ bounceT=Math.max(bounceT,s); }
+  function celebrateBubble(){
+    bubbleActive=true; bubbleT=0.55; triggerBounce(1.2); sheenT=1;
+  }
+  function popNow(){
+    if(!bubbleActive)return;
+    bubbleActive=false; bubbleT=0; popT=1; triggerBounce(1.1);
+  }
+
+  function update(dt,speedRatio,isTurbo,tNow){
+    const movingFast=speedRatio>0.18;
+    if(movingFast){
+      idleT=0;
+      if(bubbleActive)popNow();
+    }else{
+      idleT+=dt;
+      if(!bubbleActive&&idleT>3.2){
+        bubbleActive=true; bubbleT=0; idleT=0;
+      }
+    }
+    if(bubbleActive){
+      bubbleT+=dt*0.48;
+      if(bubbleT>=1)popNow();
+    }
+
+    const kickSpd   = isTurbo ? 16.5 : movingFast ? 12.0 : 4.2;
+    const paddleSpd = isTurbo ? 13.0 : movingFast ? 9.2  : 3.0;
+    const grooveSpd = isTurbo ? 8.2  : movingFast ? 6.2  : 3.6;
+    kickPhase   += dt * kickSpd;
+    paddlePhase += dt * paddleSpd;
+    groovePhase += dt * grooveSpd;
+
+    const k=1-Math.exp(-dt*10);
+    kickAmp   = lerp(kickAmp,   isTurbo?1.2:movingFast?0.95:0.38, k);
+    paddleAmp = lerp(paddleAmp, isTurbo?1.15:movingFast?0.95:0.25, k);
+    headAmp   = lerp(headAmp,   movingFast?0.92:0.55, k);
+
+    const sKL=Math.sin(kickPhase), sKR=Math.sin(kickPhase+Math.PI);
+    footLImg.style.transform=`rotate(${(sKL*5.6*kickAmp).toFixed(2)}deg)`;
+    footRImg.style.transform=`rotate(${(-sKR*5.6*kickAmp).toFixed(2)}deg)`;
+    shortsImg.style.transform=`scale(${(1+Math.sin(groovePhase*.85)*.008).toFixed(4)})`;
+
+    const sPL=Math.sin(paddlePhase), sPR=Math.sin(paddlePhase+Math.PI);
+    pawLImg.style.transform=`rotate(${(sPL*7.0*paddleAmp).toFixed(2)}deg)`;
+    pawRImg.style.transform=`rotate(${(-sPR*7.0*paddleAmp).toFixed(2)}deg)`;
+
+    const hTilt=Math.sin(groovePhase)*3.8*headAmp+(popT>0?Math.sin(popT*Math.PI*3)*popT*4.2:0);
+    headGrp.style.transform=`rotate(${hTilt.toFixed(2)}deg)`;
+
+    chillAmt=lerp(chillAmt, (!movingFast&&!bubbleActive&&popT<=0.05)?0.75:0, 1-Math.exp(-dt*10));
+    oAmt    =lerp(oAmt,     bubbleActive?1:0, 1-Math.exp(-dt*14));
+    blushAmt=lerp(blushAmt, (isTurbo||popT>0.08)?1:movingFast?0.45:0, 1-Math.exp(-dt*9));
+    elMouthCh.setAttribute('opacity',chillAmt.toFixed(3));
+    elMouthO.setAttribute('opacity',oAmt.toFixed(3));
+    elBlush.setAttribute('opacity',blushAmt.toFixed(3));
+
+    if(bubbleActive&&bubbleT>0.02){
+      const sc=0.16+Math.pow(clamp(bubbleT,0,1.05),0.82)*0.96;
+      const sx=sc*(1+Math.sin(tNow*7.5)*0.035), sy=sc*(1-Math.sin(tNow*7.5)*0.035);
+      elBubble.setAttribute('opacity',clamp(bubbleT*5,0,1).toFixed(3));
+      elBubble.setAttribute('transform',`translate(1 56) scale(${sx.toFixed(3)} ${sy.toFixed(3)})`);
+    }else elBubble.setAttribute('opacity','0');
+
+    if(popT>0){
+      popT=Math.max(0,popT-dt*2.4);
+      const u=1-popT;
+      elPop.setAttribute('opacity',Math.sin(popT*Math.PI).toFixed(3));
+      elPop.setAttribute('transform',`translate(1 78) rotate(${(u*18).toFixed(1)}) scale(${(0.55+u*0.72).toFixed(3)})`);
+    }else elPop.setAttribute('opacity','0');
+
+    if(sheenT>0){
+      sheenT=Math.max(0,sheenT-dt*1.5);
+      elSheen.setAttribute('transform',`translate(${(-140+(1-sheenT)*290).toFixed(1)} 0)`);
+    }else{
+      elSheen.setAttribute('transform','translate(-150 0)');
+      sheenWait-=dt;
+      if(sheenWait<=0){sheenT=1;sheenWait=movingFast?range(1.6,2.5):range(3.0,5.0);}
+    }
+
+    const spPow=isTurbo?1.0:movingFast?0.82:0.15;
+    const spL=Math.pow(Math.max(0,sKL),2)*spPow, spR=Math.pow(Math.max(0,sKR),2)*spPow;
+    elSplashL.setAttribute('opacity',spL.toFixed(3));
+    elSplashL.setAttribute('transform',`translate(${(spL*10).toFixed(1)} ${(-spL*12).toFixed(1)}) scale(${(0.84+spL*0.24).toFixed(3)})`);
+    elSplashR.setAttribute('opacity',spR.toFixed(3));
+    elSplashR.setAttribute('transform',`translate(${(spR*12).toFixed(1)} ${(spR*8).toFixed(1)}) scale(${(0.84+spR*0.24).toFixed(3)})`);
+
+    noteVis=lerp(noteVis, movingFast?1:0.42, 1-Math.exp(-dt*5));
+    const nRate=isTurbo?0.64:movingFast?0.50:0.30;
+    note1T=(note1T+dt*nRate)%1; note2T=(note2T+dt*nRate)%1;
+    elNote1.setAttribute('opacity',(Math.sin(note1T*Math.PI)*noteVis).toFixed(3));
+    elNote1.setAttribute('transform',`translate(${(Math.sin(note1T*6.28)*10-note1T*14).toFixed(1)} ${(-note1T*44).toFixed(1)}) rotate(${(Math.sin(note1T*6.28)*10).toFixed(1)})`);
+    elNote2.setAttribute('opacity',(Math.sin(note2T*Math.PI)*noteVis).toFixed(3));
+    elNote2.setAttribute('transform',`translate(${(Math.cos(note2T*6.28)*10-note2T*10).toFixed(1)} ${(-note2T*40).toFixed(1)}) rotate(${(Math.cos(note2T*6.28)*10).toFixed(1)})`);
+
+    if(bounceT>0){
+      bounceT=Math.max(0,bounceT-dt*3.4);
+      const b=Math.sin(bounceT*Math.PI*2)*bounceT*0.042;
+      bounce.style.transform=`scale(${(1+b).toFixed(4)},${(1-b).toFixed(4)})`;
+    }else if(bounce.style.transform) bounce.style.transform='';
+  }
+  return {update,triggerBounce,celebrateBubble};
+}
+const bearRig=makeMapBearRig();
+
+// Game State
+let hasSteered=false;
+let W=0, H=0, dpr=1, t=0, last=0, frame=0, mapVisible=false, inited=false;
+const bear={
+  x:0, y:0, vx:0, vy:0,
+  heading:Math.PI*0.75, // match the original cover sprite
+  size:168, r:52,
+  wakeTimer:0, foamTimer:0
+};
+let autoTarget=null;   // { island, arriving, arriveT, speed }
+let steerTarget=null;  // { x, y } when holding pointer on open water
+let nearIsland=null;   // closest island during manual surfing
+let mapVoyage=null;    // { mode:'hold'|'enter'|'exit', elapsed, dur, sx, sy, tx, ty, startHeading, endHeading, arc, landSplash }
+let topEdgePush=0;
+let revealTimers=[];
+let collectedCount=0;
+let navLock=false;
+const keys={up:false,down:false,left:false,right:false};
+const particles=[];    // { x, y, vx, vy, r, life, maxLife, color, ring }
+
+function spawnPop(x,y,text,isWin=false){
+  const el=document.createElement('span');
+  el.className='map-pop'+(isWin?' is-win':'');
+  el.textContent=text;
+  el.style.left=x.toFixed(1)+'px';
+  el.style.top=y.toFixed(1)+'px';
+  popsHost.append(el);
+  el.addEventListener('animationend',()=>el.remove(),{once:true});
+}
+
+function spawnSplash(x,y,count=10,palette=['#fffef6','#d8faff','#ffe366']){
+  for(let i=0;i<count;i++){
+    const a=Math.random()*Math.PI*2;
+    const spd=range(45,155);
+    particles.push({
+      x,y, vx:Math.cos(a)*spd, vy:Math.sin(a)*spd,
+      r:range(3.2,7.2), life:range(0.38,0.75), maxLife:0.75,
+      color:palette[i%palette.length], ring:false
+    });
+  }
+  particles.push({x,y,vx:0,vy:0,r:16,life:0.55,maxLife:0.55,color:'#fffef6',ring:true});
+}
+
+function showSiteToast(){
+  let toast=document.querySelector('.site-toast');
+  if(!toast){toast=document.createElement('div');toast.className='site-toast';document.body.append(toast);}
+  toast.textContent=((typeof siteEntry!=='undefined'&&siteEntry.title)||'Web设计')+' · 作品整理中';
+  toast.classList.add('show');
+  clearTimeout(toast._timer);
+  toast._timer=setTimeout(()=>toast.classList.remove('show'),2600);
+}
+
+function navigateToStation(st){
+  if(navLock)return;
+  if(st.isExternal){
+    if(/^https?:\/\//i.test(st.url||'')){
+      window.open(st.url,'_blank','noopener,noreferrer');
+    }else{
+      showSiteToast();
+    }
+    return;
+  }
+  navLock=true;
+  // Trigger detail.js's exact hash router via a synthetic anchor click so scroll history is preserved!
+  const a=document.createElement('a');
+  a.href=st.url;
+  a.hidden=true;
+  dir.append(a);
+  a.click();
+  a.remove();
+  setTimeout(()=>{navLock=false;},450);
+}
+
+function dispatchBearTo(st){
+  mapVoyage=null;
+  steerTarget=null;
+  islands.forEach(is=>is.el.classList.remove('is-target','is-arrived'));
+  st.el.classList.add('is-target');
+  const dist=Math.hypot(st.dockX-bear.x,st.dockY-bear.y);
+  // If already right next to the dock, quick cheerful splash and enter!
+  if(dist<Math.max(76,bear.size*0.52)){
+    autoTarget={island:st,arriving:true,arriveT:0.20,speed:540};
+    st.el.classList.add('is-arrived');
+    bearRig.triggerBounce(1.1);
+    mapWater.drop(st.dockX,st.dockY,bear.size*0.55,0.85);
+    spawnSplash(st.dockX,st.dockY,12,['#fffef6','#ffe566','#d9fbff']);
+    return;
+  }
+  // Dynamic speed so trip feels brisk & lively (~0.65-0.88s) on any screen size!
+  const speed=clamp(dist/0.76,420,760);
+  autoTarget={island:st,arriving:false,arriveT:0,speed};
+  bearRig.triggerBounce(0.95);
+  mapWater.drop(bear.x,bear.y,bear.size*0.48,0.68);
+}
+
+function updateScoreHud(bump){
+  if(!scoreText||!scoreBtn)return;
+  const all=collectedCount>=mapBalls.length;
+  scoreText.textContent=all?`彩球 ${collectedCount} / ${mapBalls.length} · 集齐啦!`:`彩球 ${collectedCount} / ${mapBalls.length}`;
+  scoreBtn.classList.toggle('is-complete',all);
+  if(bump){
+    scoreBtn.classList.remove('is-bump');
+    void scoreBtn.offsetWidth;
+    scoreBtn.classList.add('is-bump');
+  }
+}
+
+function resetBalls(){
+  collectedCount=0;
+  const portrait=W/H<1.05;
+  mapBalls.forEach(b=>{
+    b.collected=false; b.cooldown=0;
+    b.el.classList.remove('is-collected');
+    b.x=(portrait?b.px:b.lx)*W;
+    b.y=(portrait?b.py:b.ly)*H;
+    b.vx=range(-25,25); b.vy=range(-25,25);
+    mapWater.drop(b.x,b.y,b.size*0.6,0.45);
+    spawnSplash(b.x,b.y,6,['#fffef6','#d8faff']);
+  });
+  updateScoreHud(true);
+}
+if(scoreBtn){
+  scoreBtn.addEventListener('click',e=>{
+    e.stopPropagation();
+    if(collectedCount>0)resetBalls();
+    else spawnPop(bear.x,bear.y-bear.size*0.42,'开着小熊撞彩球吧!');
+  });
+}
+
+// Keep an open channel between the islands at each viewport size
+function layout(){
+  const rect=dir.getBoundingClientRect();
+  if(!rect.width||!rect.height)return;
+  const prevW=W, prevH=H;
+  W=rect.width; H=rect.height;
+  dpr=Math.min(devicePixelRatio||1,2);
+  fxCanvas.width=Math.round(W*dpr);
+  fxCanvas.height=Math.round(H*dpr);
+  mapWater.resize(W,H);
+  mapWater.draw(0,t);
+
+  const portrait=W/H<1.05;
+  const reflow=prevW>0 && (prevW/prevH<1.05)!==portrait;
+  const baseIslandW=portrait
+    ? Math.min(W*0.335,H*0.185,220)
+    : Math.min(W*0.192,H*0.305,270);
+
+  islands.forEach(st=>{
+    st.w=baseIslandW*st.scale;
+    st.h=st.w/st.aspect;
+    st.r=Math.min(st.w,st.h)*0.40;
+    st.x=(portrait?st.px:st.lx)*W;
+    st.y=(portrait?st.py:st.ly)*H;
+    const dk=portrait?st.dockP:st.dockL;
+    st.dockX=clamp(st.x+dk[0]*W, 70, W-70);
+    st.dockY=clamp(st.y+dk[1]*H, 80, H-85);
+    st.el.style.setProperty('--iw',st.w.toFixed(1)+'px');
+    st.el.style.setProperty('--ix',st.x.toFixed(1)+'px');
+    st.el.style.setProperty('--iy',st.y.toFixed(1)+'px');
+  });
+
+  bear.size=portrait
+    ? Math.min(W*0.220,H*0.115,148)
+    : Math.min(W*0.118,H*0.204,174);
+  bear.r=bear.size*0.30;
+  bearHost.style.setProperty('--bear-size',bear.size.toFixed(1)+'px');
+
+  const bSize=clamp(Math.min(W,H)*(portrait?0.068:0.056),34,50);
+  mapBalls.forEach(b=>{
+    b.size=bSize; b.r=bSize*0.46;
+    b.el.style.setProperty('--bsize',bSize.toFixed(1)+'px');
+    if(!inited||reflow){
+      b.x=(portrait?b.px:b.lx)*W;
+      b.y=(portrait?b.py:b.ly)*H;
+    }else if(prevW>0&&prevH>0){
+      b.x=clamp(b.x/prevW*W, b.r+14, W-b.r-14);
+      b.y=clamp(b.y/prevH*H, b.r+54, H-b.r-58);
+    }
+  });
+
+  if(!inited || !hasSteered || reflow){
+    bear.x=(portrait?0.438:0.387)*W;
+    bear.y=(portrait?0.397:0.49)*H;
+    inited=true;
+  }else if(prevW>0&&prevH>0){
+    bear.x=clamp(bear.x/prevW*W, bear.r+20, W-bear.r-20);
+    bear.y=clamp(bear.y/prevH*H, bear.r+60, H-bear.r-65);
+  }
+  paintDOM();
+}
+
+function paintDOM(){
+  // Surfboard sprite nose points bottom-left (+135deg), so CSS rotate = headingDeg - 135deg!
+  const rotDeg=(bear.heading*180/Math.PI)-135;
+  const bobY=Math.sin(t*2.4)*2.6;
+  bearHost.style.transform=`translate3d(${(bear.x-bear.size/2).toFixed(1)}px,${(bear.y-bear.size/2+bobY).toFixed(1)}px,0)`;
+  bearHost.style.setProperty('--bear-angle',rotDeg.toFixed(2)+'deg');
+
+  mapBalls.forEach(b=>{
+    const by=Math.sin(t*2.2+b.phase)*2.2;
+    b.el.style.transform=`translate3d(${(b.x-b.size/2).toFixed(1)}px,${(b.y-b.size/2+by).toFixed(1)}px,0)`;
+    b.el.style.setProperty('--bangle',b.angle.toFixed(1)+'deg');
+  });
+}
+
+// Draw glowing docking ripples, wake foam & celebratory bursts on #map-fx!
+function drawFX(){
+  fxCtx.save();
+  fxCtx.setTransform(dpr,0,0,dpr,0,0);
+  fxCtx.clearRect(0,0,W,H);
+
+  // A few tapered water glints follow the board, including when it rests.
+  fxCtx.save();
+  fxCtx.translate(bear.x,bear.y);
+  fxCtx.rotate(bear.heading);
+  fxCtx.scale(bear.size,bear.size);
+  fxCtx.fillStyle='rgba(255,255,250,.94)';
+  for(const side of [1,-1]){
+    const drift=.014*Math.sin(t*2.8+side);
+    fxCtx.save();
+    fxCtx.scale(1,side);
+    fxCtx.translate(0,drift);
+    fxCtx.beginPath();
+    fxCtx.moveTo(.21,.242);
+    fxCtx.quadraticCurveTo(.38,.22,.53,.132);
+    fxCtx.quadraticCurveTo(.43,.214,.21,.242);
+    fxCtx.moveTo(-.42,.20);
+    fxCtx.quadraticCurveTo(-.73,.16,-.76,.29);
+    fxCtx.quadraticCurveTo(-.66,.20,-.42,.20);
+    fxCtx.moveTo(-.54,.162);
+    fxCtx.quadraticCurveTo(-.76,.13,-.83,.19);
+    fxCtx.quadraticCurveTo(-.74,.16,-.54,.162);
+    fxCtx.fill();
+    fxCtx.restore();
+  }
+  fxCtx.restore();
+
+  // 1. Concentric glowing water rings around hovered / targeted / nearby islands
+  islands.forEach(st=>{
+    const active=st.hover||(autoTarget&&autoTarget.island===st)||nearIsland===st;
+    if(!active)return;
+    const baseRx=st.w*0.54, baseRy=st.h*0.42;
+    const cy=st.y+st.h*0.16;
+    for(let k=0;k<2;k++){
+      const p=((t*0.75+k*0.5)%1);
+      const scale=0.92+p*0.28;
+      const alpha=(1-p)*0.72;
+      fxCtx.save();
+      fxCtx.strokeStyle=`rgba(255,254,246,${(alpha*0.8).toFixed(3)})`;
+      fxCtx.lineWidth=k===0?3.8:2.6;
+
+      fxCtx.beginPath();
+      fxCtx.ellipse(st.x,cy,baseRx*scale,baseRy*scale,0,0,Math.PI*2);
+      fxCtx.stroke();
+      fxCtx.restore();
+    }
+  });
+
+  // 2. Pointer-hold target beacon on open water
+  if(steerTarget){
+    const pulse=(t*1.6)%1;
+    fxCtx.save();
+    fxCtx.strokeStyle=`rgba(255,254,246,${((1-pulse)*0.85).toFixed(3)})`;
+    fxCtx.lineWidth=3;
+    fxCtx.beginPath();
+    fxCtx.arc(steerTarget.x,steerTarget.y,10+pulse*26,0,Math.PI*2);
+    fxCtx.stroke();
+    fxCtx.fillStyle='rgba(255,254,246,.85)';
+    fxCtx.beginPath();
+    fxCtx.arc(steerTarget.x,steerTarget.y,4.2,0,Math.PI*2);
+    fxCtx.fill();
+    fxCtx.restore();
+  }
+
+  // 4. Foamy white V-wake bubbles & celebratory splash particles
+  for(const p of particles){
+    const u=clamp(p.life/p.maxLife,0,1);
+    fxCtx.save();
+    if(p.ring){
+      const rr=p.r+(1-u)*38;
+      fxCtx.strokeStyle=p.color;
+      fxCtx.globalAlpha=u*0.78;
+      fxCtx.lineWidth=3.2;
+      fxCtx.beginPath();
+      fxCtx.arc(p.x,p.y,rr,0,Math.PI*2);
+      fxCtx.stroke();
+    }else{
+      fxCtx.fillStyle=p.color;
+      fxCtx.globalAlpha=u*0.88;
+      fxCtx.beginPath();
+      fxCtx.arc(p.x,p.y,p.r*(0.45+u*0.65),0,Math.PI*2);
+      fxCtx.fill();
+    }
+    fxCtx.restore();
+  }
+  fxCtx.restore();
+}
+
+// Main 60fps Game Loop (Bear Steering + Physics + Ball Collection + WebGL Water!)
+function updateGame(dt){
+  let isTurbo=false;
+  const maxSpd=clamp(Math.min(W,H)*0.56,310,470);
+
+  if(mapVoyage){
+    if(mapVoyage.mode==='hold'){
+      bear.x=mapVoyage.sx; bear.y=mapVoyage.sy;
+      bear.vx=0; bear.vy=0;
+      bear.heading=mapVoyage.startHeading;
+    }else if(mapVoyage.mode==='enter'){
+      mapVoyage.elapsed+=dt;
+      const p=clamp(mapVoyage.elapsed/mapVoyage.dur,0,1);
+      const ease=1-Math.pow(1-p,3);
+      const prevX=bear.x, prevY=bear.y;
+      bear.x=lerp(mapVoyage.sx,mapVoyage.tx,ease)+Math.sin(p*Math.PI)*mapVoyage.arc;
+      bear.y=lerp(mapVoyage.sy,mapVoyage.ty,ease);
+      bear.vx=(bear.x-prevX)/Math.max(dt,0.016);
+      bear.vy=(bear.y-prevY)/Math.max(dt,0.016);
+      isTurbo=p<0.68;
+      if(p<0.24){
+        // Hold exact straight-DOWN (+90deg) while crossing the top ocean seam!
+        bear.heading=Math.PI/2;
+      }else if(p<0.58){
+        const moveAng=Math.atan2(bear.vy,bear.vx);
+        if(Math.hypot(bear.vx,bear.vy)>20){
+          bear.heading=normAngle(bear.heading+normAngle(moveAng-bear.heading)*clamp(dt*11,0,1));
+        }
+      }else{
+        const carveT=clamp((p-0.58)/0.42,0,1);
+        const targetAng=normAngle(mapVoyage.startHeading+normAngle(mapVoyage.endHeading-mapVoyage.startHeading)*carveT);
+        bear.heading=normAngle(bear.heading+normAngle(targetAng-bear.heading)*clamp(dt*12,0,1));
+      }
+      if(!mapVoyage.landSplash && p>=0.84){
+        mapVoyage.landSplash=true;
+        bearRig.triggerBounce(1.12);
+        mapWater.drop(bear.x,bear.y,bear.size*0.58,0.92);
+        spawnSplash(bear.x,bear.y,12,['#fffef6','#d8faff','#ffe366']);
+      }
+      if(p>=1){
+        bear.vx=0; bear.vy=0;
+        bear.heading=mapVoyage.endHeading;
+        mapVoyage=null;
+      }
+    }else if(mapVoyage.mode==='exit'){
+      mapVoyage.elapsed+=dt;
+      const p=clamp(mapVoyage.elapsed/mapVoyage.dur,0,1);
+      const dive=p*p*(1.75-0.75*p);
+      const prevX=bear.x, prevY=bear.y;
+      bear.x=lerp(mapVoyage.sx,mapVoyage.tx,p);
+      bear.y=lerp(mapVoyage.sy,mapVoyage.ty,dive);
+      bear.vx=(bear.x-prevX)/Math.max(dt,0.016);
+      bear.vy=(bear.y-prevY)/Math.max(dt,0.016);
+      isTurbo=true;
+      bear.heading=normAngle(bear.heading+normAngle(mapVoyage.endHeading-bear.heading)*clamp(dt*15,0,1));
+      if(p>=1){
+        bear.vx=0; bear.vy=0;
+        mapVoyage=null;
+      }
+    }
+  }else if(autoTarget){
+    hasSteered=true;
+    const st=autoTarget.island;
+    if(autoTarget.arriving){
+      autoTarget.arriveT-=dt;
+      bear.vx*=Math.exp(-8*dt);
+      bear.vy*=Math.exp(-8*dt);
+      bear.x+=bear.vx*dt; bear.y+=bear.vy*dt;
+      if(autoTarget.arriveT<=0){
+        const dest=st;
+        autoTarget=null;
+        dest.el.classList.remove('is-target','is-arrived');
+        navigateToStation(dest);
+      }
+    }else{
+      isTurbo=true;
+      const dx=st.dockX-bear.x, dy=st.dockY-bear.y;
+      const dist=Math.hypot(dx,dy);
+      if(dist<26){
+        autoTarget.arriving=true;
+        autoTarget.arriveT=0.22;
+        st.el.classList.add('is-arrived');
+        bearRig.triggerBounce(1.15);
+        mapWater.drop(st.dockX,st.dockY,bear.size*0.58,0.92);
+        spawnSplash(st.dockX,st.dockY,14,['#fffef6','#ffe566','#d9fbff']);
+      }else{
+        const desiredHeading=Math.atan2(dy,dx);
+        const diff=normAngle(desiredHeading-bear.heading);
+        bear.heading=normAngle(bear.heading+diff*clamp(dt*11.5,0,1));
+        const spd=Math.min(autoTarget.speed, dist*6.5+110);
+        const nx=dx/dist, ny=dy/dist;
+        bear.vx=lerp(bear.vx,nx*spd,1-Math.exp(-dt*10));
+        bear.vy=lerp(bear.vy,ny*spd,1-Math.exp(-dt*10));
+        bear.x+=bear.vx*dt; bear.y+=bear.vy*dt;
+      }
+    }
+  }else{
+    // Manual controls: WASD / Arrow Keys OR Press-and-Hold on water!
+    let ix=(keys.right?1:0)-(keys.left?1:0);
+    let iy=(keys.down?1:0)-(keys.up?1:0);
+    if(ix!==0||iy!==0){
+      hasSteered=true;
+      steerTarget=null;
+      const mag=Math.hypot(ix,iy);
+      ix/=mag; iy/=mag;
+      const desired=Math.atan2(iy,ix);
+      bear.heading=normAngle(bear.heading+normAngle(desired-bear.heading)*clamp(dt*9.5,0,1));
+      bear.vx=lerp(bear.vx,ix*maxSpd,1-Math.exp(-dt*7.5));
+      bear.vy=lerp(bear.vy,iy*maxSpd,1-Math.exp(-dt*7.5));
+    }else if(steerTarget){
+      const dx=steerTarget.x-bear.x, dy=steerTarget.y-bear.y;
+      const dist=Math.hypot(dx,dy);
+      if(dist>18){
+        const desired=Math.atan2(dy,dx);
+        bear.heading=normAngle(bear.heading+normAngle(desired-bear.heading)*clamp(dt*10,0,1));
+        const spd=clamp(dist*3.2,110,maxSpd*1.08);
+        bear.vx=lerp(bear.vx,(dx/dist)*spd,1-Math.exp(-dt*8));
+        bear.vy=lerp(bear.vy,(dy/dist)*spd,1-Math.exp(-dt*8));
+      }else{
+        bear.vx*=Math.exp(-6*dt); bear.vy*=Math.exp(-6*dt);
+      }
+    }else{
+      const drag=Math.exp(-3.4*dt);
+      bear.vx*=drag; bear.vy*=drag;
+      if(Math.hypot(bear.vx,bear.vy)<4){bear.vx=0;bear.vy=0;}
+    }
+
+    bear.x+=bear.vx*dt;
+    bear.y+=bear.vy*dt;
+
+    // Soft bounce off edges; actively steering UP through the top horizon surfs right back to the Cover!
+    const padX=bear.r+16, padTop=bear.r+22, padBot=bear.r+62;
+    if(bear.x<padX){bear.x=padX;bear.vx=Math.abs(bear.vx)*0.45;}
+    if(bear.x>W-padX){bear.x=W-padX;bear.vx=-Math.abs(bear.vx)*0.45;}
+    if(bear.y>H-padBot){bear.y=H-padBot;bear.vy=-Math.abs(bear.vy)*0.45;}
+    const pushingUp=keys.up||(holdingWater&&steerTarget&&steerTarget.y<Math.max(96,H*0.13));
+    if(bear.y<=padTop+10 && pushingUp && window.__luVoyage && !window.__luVoyage.isTransitioning()){
+      bear.y=Math.max(padTop-10,bear.y);
+      topEdgePush+=dt;
+      if(topEdgePush>=0.12){
+        topEdgePush=0;
+        keys.up=keys.down=keys.left=keys.right=false;
+        holdingWater=false; steerTarget=null;
+        window.__luVoyage.go(0);
+        return;
+      }
+    }else{
+      topEdgePush=0;
+      if(bear.y<padTop){bear.y=padTop;bear.vy=Math.abs(bear.vy)*0.45;}
+    }
+
+    // Gentle shoreline push-out around island interiors so bear glides around islands cleanly!
+    islands.forEach(st=>{
+      const dx=bear.x-st.x, dy=bear.y-(st.y+st.h*0.08);
+      const minD=st.r*0.76+bear.r*0.72;
+      const d=Math.hypot(dx,dy);
+      if(d<minD&&d>0.01){
+        const nx=dx/d, ny=dy/d;
+        bear.x=st.x+nx*minD;
+        bear.y=(st.y+st.h*0.08)+ny*minD;
+        const vn=bear.vx*nx+bear.vy*ny;
+        if(vn<0){bear.vx-=nx*vn*1.2;bear.vy-=ny*vn*1.2;}
+      }
+    });
+  }
+
+  // Compute bear speed & emit realistic trailing white V-wake foam + WebGL water ripples behind kicking feet!
+  const speed=Math.hypot(bear.vx,bear.vy);
+  const speedRatio=clamp(speed/maxSpd,0,1.4);
+  const tailX=bear.x-Math.cos(bear.heading)*bear.size*0.34;
+  const tailY=bear.y-Math.sin(bear.heading)*bear.size*0.34;
+
+  bear.wakeTimer-=dt*(1+speedRatio*4.2);
+  if(bear.wakeTimer<=0){
+    mapWater.drop(tailX,tailY,bear.size*(0.24+speedRatio*0.14),clamp(0.18+speedRatio*0.48,0.18,0.72));
+    bear.wakeTimer=speedRatio>0.2?0.16:range(1.1,1.8);
+  }
+  if(speedRatio>0.18){
+    bear.foamTimer-=dt*(1+speedRatio*2.8);
+    if(bear.foamTimer<=0){
+      const perpX=-Math.sin(bear.heading), perpY=Math.cos(bear.heading);
+      for(const side of [-1,1]){
+        const spread=range(5,18)*side;
+        particles.push({
+          x:tailX+perpX*spread, y:tailY+perpY*spread,
+          vx:-Math.cos(bear.heading)*range(18,48)+perpX*side*range(12,32),
+          vy:-Math.sin(bear.heading)*range(18,48)+perpY*side*range(12,32),
+          r:range(3.4,7.4), life:range(0.36,0.68), maxLife:0.68,
+          color:Math.random()<0.72?'#fffef8':'#d9fbff', ring:false
+        });
+      }
+      bear.foamTimer=0.055;
+    }
+  }
+
+  // Update 5 live bumpable/collectible mini pool balls!
+  mapBalls.forEach(b=>{
+    if(b.cooldown>0)b.cooldown-=dt;
+    b.driftTimer-=dt;
+    if(b.driftTimer<=0){b.driftAng+=range(-1.4,1.4);b.driftTimer=range(2.0,4.5);}
+    b.vx+=Math.cos(b.driftAng)*11*dt;
+    b.vy+=Math.sin(b.driftAng)*11*dt;
+    const bdamp=Math.exp(-2.1*dt);
+    b.vx*=bdamp; b.vy*=bdamp;
+    b.x+=b.vx*dt; b.y+=b.vy*dt;
+    b.angle+=(b.spin+b.vx*0.12)*dt;
+
+    // Bounce balls off edges
+    const mx=b.r+14, myTop=b.r+52, myBot=b.r+58;
+    if(b.x<mx){b.x=mx;b.vx=Math.abs(b.vx)*0.8;}
+    if(b.x>W-mx){b.x=W-mx;b.vx=-Math.abs(b.vx)*0.8;}
+    if(b.y<myTop){b.y=myTop;b.vy=Math.abs(b.vy)*0.8;}
+    if(b.y>H-myBot){b.y=H-myBot;b.vy=-Math.abs(b.vy)*0.8;}
+
+    // Keep balls clear of islands
+    islands.forEach(st=>{
+      const dx=b.x-st.x, dy=b.y-(st.y+st.h*0.08);
+      const minD=st.r*1.16+b.r;
+      const d=Math.hypot(dx,dy);
+      if(d<minD&&d>0.01){
+        const nx=dx/d, ny=dy/d;
+        b.x=st.x+nx*minD; b.y=(st.y+st.h*0.08)+ny*minD;
+        b.vx+=nx*36; b.vy+=ny*36;
+      }
+    });
+
+    // Bear <-> Mini Ball elastic collision + Collectible Easter Egg!
+    const dx=b.x-bear.x, dy=b.y-bear.y;
+    const minD=bear.r+b.r+6;
+    const dist=Math.hypot(dx,dy);
+    if(dist<minD&&dist>0.01){
+      const nx=dx/dist, ny=dy/dist;
+      b.x=bear.x+nx*minD; b.y=bear.y+ny*minD;
+      const kick=Math.max(190, speed*1.25);
+      b.vx=nx*kick+bear.vx*0.4;
+      b.vy=ny*kick+bear.vy*0.4;
+      b.spin=range(-140,140);
+      if(b.cooldown<=0){
+        b.cooldown=0.35;
+        mapWater.drop(b.x,b.y,b.size*0.85,0.75);
+        spawnSplash(b.x,b.y,10,['#fffef6','#ffe156','#7bf2ff']);
+        bearRig.triggerBounce(0.8);
+        if(!b.collected){
+          b.collected=true;
+          b.el.classList.add('is-collected');
+          collectedCount++;
+          updateScoreHud(true);
+          if(collectedCount>=mapBalls.length){
+            spawnPop(b.x,b.y-26,'全部集齐 ✦',true);
+            spawnSplash(bear.x,bear.y,22,['#ffe156','#ff85b3','#74f2ff','#fffef6']);
+            bearRig.celebrateBubble();
+          }else{
+            spawnPop(b.x,b.y-20,`+1 ✦`);
+          }
+        }
+      }
+    }
+  });
+
+  // Update proximity detection for Option A manual exploration!
+  let closest=null, bestDist=Infinity;
+  if(hasSteered&&!autoTarget){
+    islands.forEach(st=>{
+      const d=Math.hypot(bear.x-st.x, bear.y-(st.y+st.h*0.1));
+      const thresh=st.r+bear.r+Math.min(54,W*.07);
+      if(d<thresh&&d<bestDist){bestDist=d;closest=st;}
+    });
+  }
+  if(closest!==nearIsland){
+    if(nearIsland)nearIsland.el.classList.remove('is-near');
+    nearIsland=closest;
+    if(nearIsland){
+      nearIsland.el.classList.add('is-near');
+      mapWater.drop(nearIsland.x,nearIsland.y+nearIsland.h*0.14,nearIsland.r*0.75,0.45);
+    }
+  }
+
+  // Update splash & wake particles
+  for(let i=particles.length-1;i>=0;i--){
+    const p=particles[i];
+    p.life-=dt;
+    if(p.life<=0){particles.splice(i,1);continue;}
+    p.x+=p.vx*dt; p.y+=p.vy*dt;
+    p.vx*=Math.exp(-3.2*dt); p.vy*=Math.exp(-3.2*dt);
+  }
+
+  bearRig.update(dt,speedRatio,isTurbo,t);
+  paintDOM();
+  drawFX();
+}
+
+function tick(now){
+  frame=0;
+  if((!mapVisible&&!mapVoyage)||dir.hidden||document.hidden)return;
+  const dt=Math.min(0.055,(now-last)*0.001);
+  if(dt>=0.013){
+    t+=dt; last=now;
+    updateGame(dt);
+    mapWater.draw(dt,t);
+  }
+  frame=requestAnimationFrame(tick);
+}
+function startLoop(){
+  if(!frame&&(mapVisible||mapVoyage)&&!dir.hidden&&!document.hidden){
+    last=performance.now()-17;
+    frame=requestAnimationFrame(tick);
+  }
+}
+
+// Open-water pointer steering (Press & Hold anywhere on water -> bear paddles toward you!) + ripples!
+let waterTrail=null, holdingWater=false;
+function mapCoords(e){
+  const r=stage.getBoundingClientRect();
+  return {x:e.clientX-r.left, y:e.clientY-r.top};
+}
+stage.addEventListener('pointerdown',e=>{
+  if(mapVoyage&&mapVoyage.mode==='exit')return;
+  if(e.target.closest('.map-island,.map-pill'))return;
+  if(e.button!==0&&e.pointerType==='mouse')return;
+  const pt=mapCoords(e);
+  mapVoyage=null;
+  hasSteered=true;
+  holdingWater=true;
+  autoTarget=null;
+  islands.forEach(is=>is.el.classList.remove('is-target','is-arrived'));
+  steerTarget=pt;
+  mapWater.drop(pt.x,pt.y,28,1.35);
+  waterTrail=pt;
+});
+stage.addEventListener('pointermove',e=>{
+  const pt=mapCoords(e);
+  if(holdingWater){
+    steerTarget=pt;
+  }
+  if(!waterTrail){
+    mapWater.drop(pt.x,pt.y,19,0.58);
+  }else{
+    const d=Math.hypot(pt.x-waterTrail.x,pt.y-waterTrail.y);
+    if(d>=6){
+      mapWater.drop(pt.x,pt.y,clamp(18+d*0.12,18,28),holdingWater?0.61:0.38);
+      waterTrail=pt;
+    }
+  }
+});
+const releaseWater=()=>{holdingWater=false;steerTarget=null;waterTrail=null;};
+window.addEventListener('pointerup',releaseWater);
+window.addEventListener('pointercancel',releaseWater);
+stage.addEventListener('pointerleave',()=>{waterTrail=null;});
+
+// Keyboard free-surfing controls (WASD / Arrow Keys + Enter/Space to enter nearby island!)
+function isDirectoryFocusedInView(){
+  if(dir.hidden||!mapVisible)return false;
+  const r=dir.getBoundingClientRect();
+  const visH=Math.min(r.bottom,window.innerHeight)-Math.max(r.top,0);
+  return visH>window.innerHeight*0.45;
+}
+window.addEventListener('keydown',e=>{
+  if(!isDirectoryFocusedInView())return;
+  if(mapVoyage&&mapVoyage.mode==='exit')return;
+  if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'))return;
+  const k=e.key;
+  let handled=true;
+  if(k==='ArrowUp'||k==='w'||k==='W')keys.up=true;
+  else if(k==='ArrowDown'||k==='s'||k==='S')keys.down=true;
+  else if(k==='ArrowLeft'||k==='a'||k==='A')keys.left=true;
+  else if(k==='ArrowRight'||k==='d'||k==='D')keys.right=true;
+  else if((k==='Enter'||k===' ')&&nearIsland){
+    e.preventDefault();
+    navigateToStation(nearIsland);
+    return;
+  }else handled=false;
+  if(handled){
+    e.preventDefault();
+    mapVoyage=null;
+    if(autoTarget){
+      autoTarget.island.el.classList.remove('is-target','is-arrived');
+      autoTarget=null;
+    }
+  }
+});
+window.addEventListener('keyup',e=>{
+  const k=e.key;
+  if(k==='ArrowUp'||k==='w'||k==='W')keys.up=false;
+  else if(k==='ArrowDown'||k==='s'||k==='S')keys.down=false;
+  else if(k==='ArrowLeft'||k==='a'||k==='A')keys.left=false;
+  else if(k==='ArrowRight'||k==='d'||k==='D')keys.right=false;
+});
+window.addEventListener('blur',()=>{keys.up=keys.down=keys.left=keys.right=false;releaseWater();});
+
+// Scroll cue (#pool -> #directory) & Back-to-pool (#directory -> #pool)
+// Delegated to window.__luVoyage (Option 1 full-screen snap + bear relay) with clean fallback
+if(scrollCue){
+  scrollCue.addEventListener('click',()=>{
+    if(window.__luVoyage)window.__luVoyage.go(1);
+    else dir.scrollIntoView({behavior:reduced.matches?'instant':'smooth',block:'start'});
+  });
+  const syncCue=()=>scrollCue.classList.toggle('is-hidden',window.scrollY>70);
+  window.addEventListener('scroll',syncCue,{passive:true});
+  syncCue();
+}
+if(backBtn){
+  backBtn.addEventListener('click',()=>{
+    if(window.__luVoyage)window.__luVoyage.go(0);
+    else window.scrollTo({top:0,behavior:reduced.matches?'instant':'smooth'});
+  });
+}
+
+// Option 1 Voyage Choreography Hooks for voyage.js
+function clearRevealTimers(){
+  revealTimers.forEach(clearTimeout);
+  revealTimers=[];
+}
+
+function getBearHome(){
+  const portrait=W/H<1.05;
+  return {x:(portrait?0.438:0.387)*W, y:(portrait?0.397:0.49)*H};
+}
+
+function prepareEntrance(fromBearXRatio){
+  clearRevealTimers();
+  autoTarget=null; steerTarget=null; holdingWater=false;
+  if(nearIsland){nearIsland.el.classList.remove('is-near');nearIsland=null;}
+  islands.forEach(is=>is.el.classList.remove('is-target','is-arrived'));
+  mapVisible=true;
+  if(!W||!H)layout();
+  dir.classList.remove('is-revealed','is-exiting-up');
+  dir.classList.add('is-voyaging');
+  const home=getBearHome();
+  const bearMargin=bear.size*0.65;
+  const startX=clamp((fromBearXRatio??0.50)*W, bearMargin, W-bearMargin);
+  const startY=-bear.size*0.42;
+  // Exact straight-DOWN (+90deg => -45deg CSS) matching cover bear dive 100%!
+  const startHeading=Math.PI/2;
+  bear.x=startX; bear.y=startY; bear.vx=0; bear.vy=0;
+  bear.heading=startHeading;
+  mapVoyage={
+    mode:'hold', elapsed:0, dur:0.68,
+    sx:startX, sy:startY, tx:home.x, ty:home.y,
+    startHeading, endHeading:Math.PI*0.75,
+    arc:(startX>home.x?1:-1)*clamp(W*0.022,12,26),
+    landSplash:false
+  };
+  paintDOM();
+  startLoop();
+}
+
+function launchBearIn(){
+  if(!mapVoyage||mapVoyage.mode!=='hold')return;
+  mapVoyage.mode='enter';
+  mapVoyage.elapsed=0;
+  bearRig.triggerBounce(0.95);
+  mapWater.drop(mapVoyage.sx, Math.max(24, H*0.04), bear.size*0.52, 0.95);
+  spawnSplash(mapVoyage.sx, 18, 8, ['#fffef6','#d8faff']);
+  startLoop();
+}
+
+function revealIslandsWithRipples(){
+  clearRevealTimers();
+  dir.classList.remove('is-voyaging','is-exiting-up');
+  void dir.offsetWidth;
+  dir.classList.add('is-revealed');
+  islands.forEach(st=>{
+    const delay=islandStaggers[st.id]??0;
+    const tid=setTimeout(()=>{
+      if(dir.hidden||!dir.classList.contains('is-revealed'))return;
+      const ry=st.y+st.h*0.16;
+      mapWater.drop(st.x, ry, st.r*0.88, 0.58);
+      particles.push({
+        x:st.x, y:ry, vx:0, vy:0,
+        r:st.r*0.56, life:0.62, maxLife:0.62,
+        color:'#fffef8', ring:true
+      });
+    }, delay+85);
+    revealTimers.push(tid);
+  });
+}
+
+function prepareExitToPool(){
+  clearRevealTimers();
+  topEdgePush=0;
+  keys.up=keys.down=keys.left=keys.right=false;
+  autoTarget=null; steerTarget=null; holdingWater=false;
+  if(nearIsland){nearIsland.el.classList.remove('is-near');nearIsland=null;}
+  islands.forEach(is=>is.el.classList.remove('is-target','is-arrived'));
+  if(!W||!H)layout();
+  dir.classList.add('is-exiting-up');
+  const bearMargin=bear.size*0.65;
+  const exitX=clamp(bear.x, bearMargin, W-bearMargin);
+  const targetY=-bear.size*0.62;
+  const distToTop=Math.max(80, bear.y-targetY);
+  const dur=clamp(distToTop/1050, 0.28, 0.46);
+  const crossMs=Math.round(dur*clamp(bear.y/Math.max(1,bear.y-targetY),0.18,0.68)*1000);
+  mapVoyage={
+    mode:'exit', elapsed:0, dur,
+    sx:bear.x, sy:bear.y, tx:exitX, ty:targetY,
+    startHeading:bear.heading, endHeading:-Math.PI/2,
+    arc:0, landSplash:false
+  };
+  bearRig.triggerBounce(1.0);
+  mapWater.drop(bear.x, bear.y, bear.size*0.55, 0.92);
+  spawnSplash(bear.x, bear.y, 10, ['#fffef6','#d8faff']);
+  mapVisible=true;
+  startLoop();
+  return {bearXRatio:exitX/Math.max(1,W), crossMs};
+}
+
+function resetRevealed(){
+  clearRevealTimers();
+  mapVoyage=null;
+  dir.classList.remove('is-voyaging','is-exiting-up');
+  dir.classList.add('is-revealed');
+  hasSteered=false;
+  layout();
+  if(mapVisible)startLoop();
+}
+
+window.__dirMap={
+  prepareEntrance,
+  launchBearIn,
+  revealIslandsWithRipples,
+  prepareExitToPool,
+  resetRevealed,
+  finishExit:()=>{mapVoyage=null;dir.classList.remove('is-exiting-up');},
+  drop:(x,y,r,s)=>{if(!reduced.matches)mapWater.drop(x,y,r,s);}
+};
+
+// Visibility & resize observers (zero wasted GPU cycles when offscreen or in #detail!)
+if('IntersectionObserver' in window){
+  new IntersectionObserver(entries=>{
+    mapVisible=entries[0].isIntersecting;
+    if(mapVisible){
+      if(!dir.classList.contains('is-voyaging')&&!dir.classList.contains('is-exiting-up')){
+        dir.classList.add('is-revealed');
+      }
+      layout();
+      startLoop();
+    }
+  },{threshold:0.04}).observe(dir);
+}else{
+  mapVisible=true;
+  dir.classList.add('is-revealed');
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)startLoop();});
+window.addEventListener('poolreturn',()=>{
+  clearRevealTimers();
+  mapVoyage=null;
+  autoTarget=null; steerTarget=null; navLock=false;
+  dir.classList.remove('is-voyaging','is-exiting-up');
+  if(window.scrollY>window.innerHeight*0.4)dir.classList.add('is-revealed');
+  islands.forEach(is=>is.el.classList.remove('is-target','is-arrived'));
+  layout(); startLoop();
+});
+new ResizeObserver(layout).observe(dir);
+layout();
+})();

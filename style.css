@@ -1,0 +1,221 @@
+*{box-sizing:border-box}
+:root{
+  --ink:#115c9f;
+  --blue:#1168b5;
+  --cyan-deep:#119be4;
+  --cyan-bright:#33c7fb;
+}
+html{
+  width:100%;min-height:100%;margin:0;padding:0;
+  background:#22bce8;
+}
+body{
+  width:100%;min-height:100%;margin:0;padding:0;
+  overflow-x:clip;
+  color:var(--ink);
+  background:#f5fcff;
+  font-family:"PingFang SC","Hiragino Sans GB",ui-rounded,"Arial Rounded MT Bold","Avenir Next",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+button,a{color:inherit;font:inherit;background:none;border:0;cursor:pointer;text-decoration:none;outline-offset:4px;border-radius:8px;-webkit-tap-highlight-color:transparent;padding:0}
+button:focus-visible,a:focus-visible{outline:3px solid currentColor}
+svg{display:block;overflow:visible;width:1.35em;height:1.35em;pointer-events:none}
+
+/* ========== Hero: Full-Bleed Summer Pool ========== */
+#pool{
+  position:relative;
+  width:100%;height:100vh;height:100dvh;
+  margin:0;border-radius:0;isolation:isolate;overflow:hidden;
+  background:#22bce8;touch-action:pan-y pinch-zoom;
+  user-select:none;-webkit-user-select:none;
+}
+#pool canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#pebbles,#swimmers{position:absolute;inset:0;pointer-events:none}
+#pebbles{z-index:2}
+#swimmers{z-index:4}
+h1{position:absolute;margin:0;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+
+/* Tropical Coconut Palm Canopy (top-right corner, gentle sea-breeze sway above rippled water shadows) */
+#pool .palm-tree{
+  position:absolute;top:0;right:0;z-index:10;
+  width:clamp(210px,24vw,355px);height:auto;
+  pointer-events:none;
+  transform-origin:96% 4%;
+  filter:drop-shadow(-8px 14px 10px rgba(8,108,186,.22));
+  animation:palm-sway 6.8s ease-in-out infinite;
+  transition:transform .56s cubic-bezier(.36,0,.22,1),opacity .46s ease;
+}
+#pool.is-voyage-out .palm-tree{
+  animation-play-state:paused;
+  transform:translate3d(10px,-28px,0) rotate(3.2deg);
+  opacity:.72;
+}
+#voyage-fx{
+  position:fixed;inset:0;width:100%;height:100%;
+  display:block;pointer-events:none;z-index:25;
+}
+@media(orientation:portrait){
+  #pool .palm-tree{width:clamp(175px,38vw,290px)}
+}
+@keyframes palm-sway{
+  0%,100%{transform:rotate(0deg) scale(1)}
+  50%{transform:rotate(-2.1deg) scale(1.014)}
+}
+
+/* ========== Draggable Hand-Painted Mini Pool Balls (Fixed Sun-Angle Shadow + Spinning Ball) ========== */
+.mini-ball{
+  position:absolute;left:0;top:0;
+  width:var(--bsize);height:var(--bsize);
+  border-radius:50%;
+  pointer-events:auto;
+  cursor:grab;touch-action:none;
+  will-change:transform;
+  user-select:none;-webkit-user-select:none;
+}
+.mini-ball .mini-shadow{
+  position:absolute;left:30%;top:36%;width:72%;height:72%;
+  border-radius:50%;
+  background:rgba(12,114,212,.56);
+  pointer-events:none;
+  transition:transform .24s ease,opacity .24s ease;
+}
+.mini-ball .mini-halo{
+  position:absolute;inset:5%;border-radius:50%;
+  background:rgba(46,180,250,.50);
+  pointer-events:none;
+  transition:transform .24s ease,opacity .24s ease;
+}
+.mini-ball > img{
+  position:absolute;inset:15%;
+  display:block;width:70%;height:70%;
+  transform:rotate(var(--bangle,0deg));
+  transform-origin:50% 50%;
+  pointer-events:none;
+  transition:scale .24s cubic-bezier(.34,1.56,.64,1);
+}
+.mini-ball .mini-splash{
+  position:absolute;inset:-10%;width:120%;height:120%;
+  pointer-events:none;
+  transform-origin:50% 50%;
+  opacity:.92;
+}
+.mini-ball:hover > img{scale:1.1}
+.mini-ball:hover .mini-shadow{transform:translate(2px,3px) scale(1.03)}
+.mini-ball.dragging{cursor:grabbing;z-index:11}
+.mini-ball.dragging > img{scale:1.2}
+.mini-ball.dragging .mini-halo{opacity:.32;transform:scale(1.08)}
+.mini-ball.dragging .mini-shadow{transform:translate(7px,11px) scale(.94);opacity:.44}
+
+/* ========== 4 Main Draggable Portfolio Floats ========== */
+.float{
+  width:var(--size);position:absolute;left:0;top:0;border-radius:49%;display:block;
+  pointer-events:auto;
+  cursor:grab;touch-action:none;
+  will-change:transform;outline:none;
+}
+.float:before{position:absolute;content:"";inset:-9%;border-radius:48%}
+.float > img,.float > .rig{
+  display:block;width:100%;height:100%;
+  transform:rotate(var(--angle));transform-origin:50% 52%;
+  filter:drop-shadow(calc(var(--size)*.058) calc(var(--size)*.108) .4px rgba(10,118,208,.56));
+  pointer-events:none;
+  transition:scale .32s cubic-bezier(.34,1.56,.64,1),filter .28s ease;
+}
+.float.active{z-index:8}
+.float.active > img,.float.active > .rig{
+  scale:1.095;
+  filter:drop-shadow(calc(var(--size)*.082) calc(var(--size)*.152) 1.5px rgba(8,104,188,.52));
+}
+.float.dragging{cursor:grabbing;z-index:12}
+.float.dragging > img,.float.dragging > .rig{
+  scale:1.13;
+  animation:none!important;
+  filter:drop-shadow(calc(var(--size)*.105) calc(var(--size)*.19) 3px rgba(6,94,178,.48));
+}
+.float.dragging span{opacity:0!important}
+
+@keyframes duck-wiggle{
+  0%,100%{translate:0 0}
+  28%{translate:0 -5px}
+  58%{translate:0 1px}
+  80%{translate:0 -3px}
+}
+@keyframes ring-bob{
+  0%,100%{translate:0 0}
+  50%{translate:0 -6px}
+}
+@keyframes ball-pop{
+  0%,100%{translate:0 0}
+  40%{translate:0 -7px}
+  75%{translate:0 -2px}
+}
+@keyframes board-glide{
+  0%,100%{translate:0 0}
+  50%{translate:3px -5px}
+}
+.float.duck.active > img{animation:duck-wiggle 1.35s ease-in-out infinite}
+.float.ring.active > img{animation:ring-bob 1.6s ease-in-out infinite}
+.float.ball.active > img{animation:ball-pop 1.25s ease-in-out infinite}
+.float.surfboard.active > img,.float.surfboard.active > .rig{animation:board-glide 1.5s ease-in-out infinite}
+
+.float > .rig{position:relative}
+.float > .rig .rig-bounce{
+  position:absolute;inset:0;width:100%;height:100%;
+  transform-origin:50% 42%;will-change:transform;
+}
+.float > .rig .layer{
+  position:absolute;inset:0;width:100%;height:100%;
+  display:block;pointer-events:none;
+}
+.float > .rig .glasses{
+  transform-origin:49.6% 19%;will-change:transform;
+}
+.float.surfboard > .rig .rig-bounce{
+  transform-origin:48% 52%;
+}
+.float.surfboard > .rig .bear-foot-l{transform-origin:62.9% 22.1%;will-change:transform}
+.float.surfboard > .rig .bear-foot-r{transform-origin:75.4% 35.4%;will-change:transform}
+.float.surfboard > .rig .bear-shorts{transform-origin:53.6% 41.4%;will-change:transform}
+.float.surfboard > .rig .bear-paw-l{transform-origin:25.5% 58.9%;will-change:transform}
+.float.surfboard > .rig .bear-paw-r{transform-origin:37.5% 71.1%;will-change:transform}
+.float.surfboard > .rig .bear-head-grp{
+  position:absolute;inset:0;width:100%;height:100%;
+  transform-origin:43.8% 51.3%;will-change:transform;pointer-events:none;
+}
+.float.surfboard > .rig .bear-fx{overflow:visible;will-change:opacity,transform}
+.float > .rig .chill,.float > .rig .eyes,.float > .rig .glint{
+  will-change:opacity,transform;
+}
+.float .wake{
+  position:absolute;pointer-events:none;left:50%;width:151%;height:auto;top:53%;
+  transform:translate(-50%,-50%);transform-origin:50% 50%;
+  transition:filter .25s ease;
+}
+.float.active .wake{filter:brightness(1.12) drop-shadow(0 0 6px rgba(255,254,244,.55))}
+.float.fox .wake{width:157%;top:52%}
+.float.duck .wake{width:140%;top:51%}
+.float.ring .wake{width:146%;top:52%}
+.float.surfboard .wake{width:146%;top:52%}
+
+.site-toast{
+  position:fixed;left:50%;bottom:28px;z-index:30;
+  transform:translate(-50%,14px);
+  padding:11px 20px;border-radius:999px;
+  background:#fffdf4;color:var(--ink);
+  font-size:.94rem;font-weight:700;letter-spacing:.02em;
+  box-shadow:0 10px 26px rgba(6,94,174,.28),1.5px 3.5px rgba(10,118,206,.35);
+  opacity:0;pointer-events:none;
+  transition:opacity .22s ease,transform .26s cubic-bezier(.34,1.56,.64,1);
+}
+.site-toast.show{opacity:1;transform:translate(-50%,0)}
+
+.float span{
+  position:absolute;padding:.5em 1.08em;border-radius:60px 45px 49px 51px;
+  color:var(--ink);background:#fffdf4;box-shadow:1.5px 3.5px rgba(10,118,206,.42);
+  font-size:clamp(1.15rem,1.68vw,1.5rem);letter-spacing:.04em;
+  font-weight:700;white-space:nowrap;pointer-events:none;opacity:0;transform:translate(-50%,5px);
+  transition:opacity .15s,transform .19s;max-width:60vw;overflow:hidden;text-overflow:ellipsis;
+}
+.float.active span{opacity:1;transform:translate(-50%,0) rotate(-2deg)}
+
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

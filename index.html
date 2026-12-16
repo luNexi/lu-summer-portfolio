@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hi, I’m Lu. — Portfolio</title>
+<meta name="description" content="Lu’s design portfolio. Choose a pool float to explore the work.">
+<link rel="icon" href="assets/duck.png">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="directory.css">
+<link rel="stylesheet" href="detail.css">
+</head>
+<body>
+<main id="pool" aria-label="Project pool">
+  <canvas id="surface" aria-hidden="true"></canvas>
+  <canvas id="ripples" hidden aria-hidden="true"></canvas>
+  <h1>Hi, I’m Lu.</h1>
+  <div id="pebbles" aria-hidden="true"></div>
+  <nav aria-label="泳池导航" id="swimmers"></nav>
+  <img class="palm-tree" src="assets/palm-tree.png" alt="" aria-hidden="true" draggable="false">
+  <button id="scroll-down" class="scroll-cue" type="button" aria-label="向下进入小熊冲浪群岛目录">
+    <span>冲浪地图</span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+  </button>
+</main>
+<section id="directory" aria-label="小熊冲浪群岛作品目录" tabindex="-1">
+  <canvas id="map-surface" aria-hidden="true"></canvas>
+  <canvas id="map-ripples" hidden aria-hidden="true"></canvas>
+  <canvas id="map-fx" aria-hidden="true"></canvas>
+  <div id="map-stage" class="map-stage">
+    <div id="map-balls" class="map-balls" aria-hidden="true"></div>
+    <nav id="map-islands" class="map-islands" aria-label="作品群岛导航"></nav>
+    <div id="map-bear" class="map-bear" aria-hidden="true"></div>
+    <div id="map-pops" class="map-pops" aria-hidden="true"></div>
+  </div>
+  <img class="map-palm" src="assets/palm-tree.png" alt="" aria-hidden="true" draggable="false">
+  <div class="map-hud-top">
+    <button id="map-score" class="map-pill map-score" type="button" title="撞击水面小彩球收集！全部集齐后点击可重新投放">
+      <img src="assets/mini-ball-1.png" alt="" aria-hidden="true" draggable="false">
+      <span id="map-score-text">彩球 0 / 5</span>
+    </button>
+    <button id="back-to-pool" class="map-pill back-pool-btn" type="button" aria-label="回到顶部">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
+      <span>回到顶部</span>
+    </button>
+  </div>
+  <div class="map-hint" aria-hidden="true">点击浮岛 · 小熊划水直达 &nbsp;|&nbsp; 方向键或按住水面自由冲浪</div>
+</section>
+<main id="detail" hidden></main>
+<dialog id="lightbox" aria-label="放大浏览">
+  <div class="viewport" tabindex="0"></div>
+  <button id="dismiss" type="button" aria-label="关闭大图">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+  </button>
+</dialog>
+<script src="projects.js"></script>
+<script src="water.js"></script>
+<script src="pool.js"></script>
+<script src="works.js"></script>
+<script src="directory.js"></script>
+<script src="voyage.js"></script>
+<script src="detail.js"></script>
+</body>
+</html>
