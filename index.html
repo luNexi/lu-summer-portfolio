@@ -7,9 +7,11 @@
 <meta name="description" content="Lu’s design portfolio. Choose a pool float to explore the work.">
 <link rel="icon" href="assets/duck.png">
 <link rel="preload" as="image" href="assets/greeting.png">
+<link rel="preload" as="image" href="assets/wide.jpg?v=20261216r" media="(min-aspect-ratio: 28/25)">
+<link rel="preload" as="image" href="assets/tall.jpg?v=20261216r" media="(aspect-ratio < 28/25)">
 <link rel="stylesheet" href="style.css?v=20261216b">
-<link rel="stylesheet" href="directory.css?v=20261216l">
-<link rel="stylesheet" href="beach.css?v=20261216r">
+<link rel="stylesheet" href="directory.css?v=20261217a">
+<link rel="stylesheet" href="beach.css?v=20261217fast1">
 <link rel="stylesheet" href="detail.css?v=20261216r">
 </head>
 <body>
@@ -86,7 +88,12 @@
     <div class="beach-fox-zone">
       <div id="fox-quote" class="fox-quote" aria-live="polite"></div>
       <button id="beach-fox-btn" class="beach-fox-btn" type="button" aria-label="沙滩椅上用笔记本的小狐狸，点一下互动">
-        <img class="beach-fox-art" src="assets/beach-fox.png?v=20261216r" alt="躺在沙滩椅上使用笔记本电脑的小狐狸" draggable="false" loading="lazy" decoding="async">
+        <span class="beach-fox-art">
+          <img class="beach-fox-base" data-src="assets/beach-fox-v2.webp" alt="躺在沙滩椅上使用笔记本电脑的小狐狸" draggable="false" loading="lazy" decoding="async" width="1084" height="928">
+          <span class="fox-keyframe fox-typing-back" aria-hidden="true"></span>
+          <span class="fox-keyframe fox-typing-front" aria-hidden="true"></span>
+          <span class="fox-keyframe fox-smile" aria-hidden="true"></span>
+        </span>
       </button>
       <a id="beach-resume-btn" class="sand-resume-link" href="#" aria-label="下载个人简历">
         <svg class="sand-resume-svg" viewBox="0 0 260 76" aria-hidden="true">
@@ -110,12 +117,12 @@
   </button>
 </dialog>
 <dialog id="postcard-dialog" class="postcard-dialog" aria-label="Lu 的隐藏夏日明信片"></dialog>
-<script src="projects.js?v=20261216r"></script>
+<script src="projects.js?v=20261217a"></script>
 <script src="water.js?v=20261216r"></script>
 <script src="pool.js?v=20261216b"></script>
 <script src="works.js?v=20261216f"></script>
-<script src="directory.js?v=20261216r"></script>
-<script src="beach.js?v=20261216s"></script>
+<script src="directory.js?v=20261217fast1"></script>
+<script src="beach.js?v=20261217fast1"></script>
 <script src="voyage.js?v=20261216m"></script>
 <script src="detail.js?v=20261216m"></script>
 </body>

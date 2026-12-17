@@ -481,7 +481,7 @@ html.postcard-open,html.postcard-open body{
 }
 .postcard-dialog{
   margin:auto;padding:0;border:0;background:transparent;
-  max-width:min(572px,calc(100vw - 28px));width:100%;
+  max-width:min(600px,calc(100vw - 28px));width:100%;
   overflow:visible;
   color:#2e2b45;
 }
@@ -538,16 +538,12 @@ html.postcard-open,html.postcard-open body{
   padding-right:40px;margin-bottom:16px;
 }
 .postcard-avatar{
-  position:relative;flex:0 0 70px;width:70px;height:70px;
-  border-radius:20px;
-  background:radial-gradient(circle at 32% 28%,#9bf0ff 0%,#35c7f2 100%);
-  border:2.5px solid #3a3854;
-  box-shadow:2px 4px 0 rgba(10,118,206,.26);
-  display:grid;place-items:center;overflow:hidden;
+  position:relative;flex:0 0 80px;width:80px;height:80px;
+  display:grid;place-items:center;
 }
 .postcard-avatar img{
-  width:90%;height:90%;object-fit:contain;
-  transform:translateY(2px);
+  width:100%;height:100%;object-fit:contain;display:block;
+  filter:drop-shadow(0 4px 8px rgba(10,104,192,.16));
 }
 .postcard-meta{min-width:0}
 .postcard-badge{
@@ -564,24 +560,19 @@ html.postcard-open,html.postcard-open body{
 }
 .postcard-note-wrap{
   position:relative;
-  margin:0 0 20px;
+  margin:0 0 18px;
 }
 .postcard-note{
   position:relative;z-index:1;
-  margin:0;padding:16px 20px;
+  margin:0;padding:15px 18px;
   border-radius:16px;
   background:linear-gradient(180deg,#fff9e6 0%,#fffdf4 100%);
   border:2px dashed rgba(58,56,84,.36);
-  color:#383654;font-size:.97rem;line-height:1.72;font-weight:600;
+  color:#383654;font-size:.92rem;line-height:1.78;font-weight:600;
 }
-.postcard-stamp{
-  position:absolute;z-index:2;
-  right:10px;bottom:-22px;
-  width:108px;height:108px;
-  opacity:.28;
-  mix-blend-mode:multiply;
-  pointer-events:none;
-  transform:rotate(-14deg);
+.postcard-line{
+  display:block;
+  white-space:nowrap;
 }
 
 .postcard-contacts{
@@ -642,9 +633,10 @@ html.postcard-open,html.postcard-open body{
   background:#fffdf4;color:#115c9f;
 }
 
-@media(max-width:520px){
+@media(max-width:560px){
   .postcard-body{padding:18px 16px 18px}
-  .postcard-stamp{width:86px;height:86px;right:4px;bottom:-16px}
+  .postcard-note{padding:14px 14px;font-size:.88rem}
+  .postcard-line{display:inline;white-space:normal}
   .postcard-actions{justify-content:stretch}
   .postcard-btn{flex:1 1 auto}
 }

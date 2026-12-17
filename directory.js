@@ -36,33 +36,33 @@ const byId=id=>projects.find(p=>p.id===id);
 const stationDefs=[
   {
     id:'mobile', title:byId('mobile')?.title||'移动端设计', url:byId('mobile')?.url||'#/mobile',
-    img:'assets/island-mobile.png', aspect:454/324, scale:1.0,
+    img:'assets/island-mobile.webp', aspect:1, scale:1,
     lx:0.20, ly:0.25, dockL:[0.095, 0.11],
-    px:0.28, py:0.20, dockP:[0.135, 0.08]
+    px:0.28, py:0.20, dockP:[0.155, 0.093]
   },
   {
     id:'dataviz', title:byId('dataviz')?.title||'可视化设计', url:byId('dataviz')?.url||'#/dataviz',
-    img:'assets/island-dataviz.png', aspect:446/335, scale:1.0,
+    img:'assets/island-dataviz.webp', aspect:1, scale:0.96,
     lx:0.61, ly:0.23, dockL:[-0.085, 0.12],
-    px:0.73, py:0.28, dockP:[-0.14, 0.075]
+    px:0.73, py:0.28, dockP:[-0.16, 0.09]
   },
   {
     id:'web', title:(typeof siteEntry!=='undefined'?siteEntry.title:'Web设计'),
     url:(typeof siteEntry!=='undefined'&&siteEntry.url?siteEntry.url:'#/website'),
     isExternal:/^https?:\/\//i.test((typeof siteEntry!=='undefined'&&siteEntry.url)||''),
-    img:'assets/island-web.png', aspect:962/776, scale:0.88,
+    img:'assets/island-web.webp', aspect:1, scale:0.92,
     lx:0.84, ly:0.50, dockL:[-0.10, 0.05],
-    px:0.75, py:0.56, dockP:[-0.15, 0.045]
+    px:0.75, py:0.56, dockP:[-0.195, 0.045]
   },
   {
     id:'other', title:byId('other')?.title||'设计杂集', url:byId('other')?.url||'#/other',
-    img:'assets/island-other.png', aspect:513/314, scale:1.06,
+    img:'assets/island-other.webp', aspect:1, scale:0.97,
     lx:0.635, ly:0.785, dockL:[-0.075, -0.105],
-    px:0.52, py:0.825, dockP:[-0.045, -0.095]
+    px:0.52, py:0.825, dockP:[-0.045, -0.115]
   },
   {
     id:'business', title:byId('business')?.title||'B端设计', url:byId('business')?.url||'#/business',
-    img:'assets/island-business.png', aspect:921/736, scale:1.04,
+    img:'assets/island-business.webp', aspect:1, scale:1,
     lx:0.205, ly:0.76, dockL:[0.105, -0.09],
     px:0.26, py:0.59, dockP:[0.15, 0.04]
   }
@@ -569,12 +569,13 @@ function openPostcard(){
   const cfg=(typeof postcardConfig!=='undefined'&&postcardConfig)||{
     badge:'隐藏彩蛋 · 5/5 集齐纪念',
     title:'被你捞到啦！',
-    greeting:'竟然耐心地把海面上的 5 颗彩球全都集齐了！这片夏日海域里藏着我对交互、动效和视觉细节的小执念，很高兴用这种方式和你打个招呼。',
+    greeting:'竟然耐心地把海面上的 5 颗彩球全都集齐了！这片夏日海域里藏着我\n对交互、动效和视觉细节的小执念，很高兴用这种方式和你打个招呼。',
     contacts:[
       {label:'微信', value:'Lu_Design'},
       {label:'邮箱', value:'hello@lu.design'}
     ]
   };
+  const greetingHtml=String(cfg.greeting||'').split('\n').map(line=>`<span class="postcard-line">${escHtml(line)}</span>`).join('');
   const contactsHtml=(cfg.contacts||[]).map(c=>`
     <div class="postcard-contact">
       <div class="postcard-contact-info">
@@ -592,23 +593,14 @@ function openPostcard(){
       </button>
       <div class="postcard-body">
         <div class="postcard-head">
-          <div class="postcard-avatar"><img src="assets/bear-avatar.png" alt="小熊头像" draggable="false"></div>
+          <div class="postcard-avatar"><img src="assets/bear-avatar.png?v=20261217a" alt="小熊头像" draggable="false"></div>
           <div class="postcard-meta">
             <span class="postcard-badge">${escHtml(cfg.badge)}</span>
             <h2 class="postcard-title">${escHtml(cfg.title)}</h2>
           </div>
         </div>
         <div class="postcard-note-wrap">
-          <p class="postcard-note">${escHtml(cfg.greeting)}</p>
-          <svg class="postcard-stamp" viewBox="0 0 116 116" aria-hidden="true">
-            <circle cx="58" cy="58" r="51" fill="none" stroke="#ff5c77" stroke-width="3.2" stroke-dasharray="6 4"/>
-            <circle cx="58" cy="58" r="42" fill="none" stroke="#ff5c77" stroke-width="2.2"/>
-            <line x1="22" y1="45" x2="94" y2="45" stroke="#ff5c77" stroke-width="1.6" opacity="0.75"/>
-            <line x1="22" y1="73" x2="94" y2="73" stroke="#ff5c77" stroke-width="1.6" opacity="0.75"/>
-            <text x="58" y="38" text-anchor="middle" fill="#ff4d6a" font-size="11" font-weight="800" letter-spacing="2">冲浪群岛</text>
-            <text x="58" y="65" text-anchor="middle" fill="#ff4d6a" font-size="19" font-weight="900" letter-spacing="1.5">夏日限定</text>
-            <text x="58" y="88" text-anchor="middle" fill="#ff4d6a" font-size="12.5" font-weight="800" letter-spacing="1.5">5 / 5</text>
-          </svg>
+          <p class="postcard-note">${greetingHtml}</p>
         </div>
         <div class="postcard-contacts">${contactsHtml}</div>
         <div class="postcard-actions">
@@ -845,7 +837,7 @@ function layout(){
   const reflow=prevW>0 && (prevW/prevH<1.05)!==portrait;
   const baseIslandW=portrait
     ? Math.min(W*0.335,H*0.185,220)
-    : Math.min(W*0.192,H*0.305,270);
+    : Math.min(W*0.192,H*0.282,270);
 
   islands.forEach(st=>{
     st.w=baseIslandW*st.scale;
@@ -1762,7 +1754,7 @@ window.__dirMap={
 // Visibility & resize observers (zero wasted GPU cycles when offscreen or in #detail!)
 if('IntersectionObserver' in window){
   new IntersectionObserver(entries=>{
-    mapVisible=entries[0].isIntersecting;
+    mapVisible=entries[0].isIntersecting && entries[0].intersectionRatio>0;
     if(mapVisible){
       ensureDirectoryAssets();
       if(!dir.classList.contains('is-voyaging')&&!dir.classList.contains('is-exiting-up')){

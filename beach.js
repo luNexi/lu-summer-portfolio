@@ -316,7 +316,24 @@ function startShore(){
   }
 }
 
+// Start fetching the beach while the visitor is still on the map.
+function loadBeachArt(){
+  if(beach.classList.contains('has-art'))return;
+  const fox=beach.querySelector('.beach-fox-base');
+  fox.src=fox.dataset.src;
+  beach.classList.add('has-art');
+}
+if('IntersectionObserver' in window){
+  const preload=new IntersectionObserver(entries=>{
+    if(!entries[0].isIntersecting)return;
+    preload.disconnect();
+    loadBeachArt();
+  },{rootMargin:'0px 0px '+Math.round(innerHeight*0.8)+'px 0px'});
+  preload.observe(beach);
+}
+
 function onEnter(){
+  loadBeachArt();
   beach.classList.add('is-entered');
   layoutTools();
   resizeShore();
@@ -325,7 +342,7 @@ function onEnter(){
 
 if('IntersectionObserver' in window){
   new IntersectionObserver(entries=>{
-    shoreVisible=entries[0].isIntersecting;
+    shoreVisible=entries[0].isIntersecting && entries[0].intersectionRatio>0;
     if(shoreVisible)onEnter();
   },{threshold:0.06}).observe(beach);
 }else{
