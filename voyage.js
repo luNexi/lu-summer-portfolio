@@ -2,10 +2,12 @@
 'use strict';
 const pool=document.getElementById('pool');
 const dir=document.getElementById('directory');
+const beach=document.getElementById('beach');
 const viewer=document.getElementById('lightbox');
 const postcard=document.getElementById('postcard-dialog');
 const scrollCue=document.getElementById('scroll-down');
 if(!pool||!dir)return;
+const maxScreen=beach?2:1;
 
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -30,7 +32,20 @@ function resizeFX(){
 }
 resizeFX();
 
-let currentScreen=window.scrollY>window.innerHeight*0.45?1:0;
+function screenTop(idx){
+  if(idx===2&&beach)return beach.offsetTop;
+  if(idx===1)return dir.offsetTop;
+  return 0;
+}
+function detectScreen(y){
+  const dTop=dir.offsetTop||window.innerHeight;
+  if(beach){
+    const bTop=beach.offsetTop||dTop*2;
+    if(y>=(dTop+bTop)*0.5)return 2;
+  }
+  return y>=dTop*0.45?1:0;
+}
+let currentScreen=detectScreen(window.scrollY);
 let activeAnim=null;
 let lastAnimEndAt=0;
 let settleTimer=0;
@@ -42,12 +57,8 @@ function isHomeMode(){
   if(det&&!det.hidden)return false;
   if(viewer&&viewer.open)return false;
   if(postcard&&postcard.open)return false;
-  if(pool.hidden||dir.hidden)return false;
+  if(pool.hidden||dir.hidden||(beach&&beach.hidden))return false;
   return true;
-}
-
-function screenTop(idx){
-  return idx===1?dir.offsetTop:0;
 }
 
 // Seed translucent sunlit ocean-crest droplets + bear relay spray
@@ -106,7 +117,7 @@ function drawSeaSeamFX(anim, now, dt){
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.clearRect(0,0,vw,vh);
 
-  const seamY=dir.offsetTop-window.scrollY;
+  const seamY=(anim.seamTop??dir.offsetTop)-window.scrollY;
   const elapsed=(now-anim.startAt)*0.001;
   const totalSec=anim.fxDur*0.001;
   const env=Math.sin(clamp(elapsed/totalSec,0,1)*Math.PI);
@@ -197,26 +208,31 @@ function cancelActiveTransition(){
   ctx.clearRect(0,0,fx.width,fx.height);
 }
 
-// Unified Option 1 Full-Screen Voyage Controller: go(0 = Cover, 1 = Directory)
+// Unified Full-Screen Voyage Controller: go(0 = Cover, 1 = Directory, 2 = Beach)
 function go(targetIdx, opts={}){
   if(!isHomeMode())return;
-  const target=targetIdx===1?1:0;
+  const target=clamp(Math.round(targetIdx),0,maxScreen);
+  const fromScreen=currentScreen;
   clearTimeout(settleTimer);
 
   // Instant path for reduced-motion or explicit immediate jumps
   if(reduced.matches||opts.instant){
     cancelActiveTransition();
     currentScreen=target;
-    if(target===1){
-      if(window.__poolHero)window.__poolHero.finishExit();
-      if(window.__dirMap)window.__dirMap.resetRevealed();
-    }else{
+    if(target===0){
       if(window.__dirMap)window.__dirMap.finishExit();
       if(window.__poolHero)window.__poolHero.resetIdle();
+    }else if(target===1){
+      if(window.__poolHero)window.__poolHero.finishExit();
+      if(window.__dirMap)window.__dirMap.resetRevealed();
+    }else if(target===2){
+      if(window.__poolHero)window.__poolHero.finishExit();
+      if(window.__beachScene)window.__beachScene.onEnter();
     }
     window.scrollTo({top:screenTop(target),behavior:'instant'});
-    if(scrollCue)scrollCue.classList.toggle('is-hidden',target===1);
+    if(scrollCue)scrollCue.classList.toggle('is-hidden',target>0);
     if(target===1){if(scrollCue)scrollCue.blur();dir.focus({preventScroll:true});}
+    else if(target===2&&beach){if(scrollCue)scrollCue.blur();beach.focus({preventScroll:true});}
     else{const bp=document.getElementById('back-to-pool');if(bp)bp.blur();}
     lastAnimEndAt=performance.now();
     return;
@@ -233,8 +249,10 @@ function go(targetIdx, opts={}){
     return;
   }
 
-  const goingDown=target===1;
+  const goingDown=endY>startY;
   const quick=!!opts.quick;
+  const isBearRelay=(fromScreen===0&&target===1)||(fromScreen===1&&target===0);
+  const seamTop=(fromScreen===2||target===2)&&beach?beach.offsetTop:dir.offsetTop;
   currentScreen=target;
   resizeFX();
   fx.hidden=false;
@@ -243,7 +261,7 @@ function go(targetIdx, opts={}){
   const timers=[];
   let anim=null;
 
-  if(goingDown){
+  if(isBearRelay&&goingDown){
     if(scrollCue){scrollCue.blur();scrollCue.classList.add('is-hidden');}
     dir.focus({preventScroll:true});
     let handedOff=false;
@@ -266,7 +284,7 @@ function go(targetIdx, opts={}){
         window.__dirMap.resetRevealed();
       }
     }
-  }else{
+  }else if(isBearRelay&&!goingDown){
     let handedOff=false;
     const handoffUp=()=>{
       if(handedOff||(anim&&activeAnim!==anim))return;
@@ -286,15 +304,26 @@ function go(targetIdx, opts={}){
         window.__poolHero.resetIdle();
       }
     }
+  }else if(target===2){
+    if(scrollCue)scrollCue.classList.add('is-hidden');
+    if(window.__poolHero)window.__poolHero.finishExit();
+    if(window.__beachScene)timers.push(setTimeout(()=>window.__beachScene.onEnter(),220));
+  }else if(target===1){
+    if(scrollCue)scrollCue.classList.add('is-hidden');
+    if(window.__poolHero)window.__poolHero.finishExit();
+    if(window.__dirMap)window.__dirMap.resetRevealed();
+  }else if(target===0){
+    if(window.__dirMap)window.__dirMap.finishExit();
+    if(window.__poolHero)window.__poolHero.resetIdle();
   }
 
-  const camDelay=quick?0:(goingDown?115:95);
-  const camDur=quick?420:(goingDown?745:710);
+  const camDelay=quick||!isBearRelay?0:(goingDown?115:95);
+  const camDur=quick?420:(isBearRelay?(goingDown?745:710):(Math.abs(target-fromScreen)>1?780:690));
   const fxDur=camDelay+camDur+120;
   const startAt=performance.now();
 
   anim={
-    target, goingDown, bearXRatio,
+    target, goingDown, bearXRatio, seamTop,
     startY, endY, startAt, lastAt:startAt,
     camDelay, camDur, fxDur,
     drops:makeFoamDroplets(bearXRatio,goingDown),
@@ -315,9 +344,13 @@ function go(targetIdx, opts={}){
       if(u>=1){
         anim.cameraDone=true;
         window.scrollTo({top:anim.endY,behavior:'instant'});
-        if(anim.goingDown){
+        if(anim.target===1){
           if(window.__poolHero)window.__poolHero.finishExit();
           dir.focus({preventScroll:true});
+        }else if(anim.target===2&&beach){
+          if(window.__poolHero)window.__poolHero.finishExit();
+          if(window.__beachScene)window.__beachScene.onEnter();
+          beach.focus({preventScroll:true});
         }else{
           if(window.__dirMap)window.__dirMap.finishExit();
           const bp=document.getElementById('back-to-pool');if(bp)bp.blur();
@@ -399,7 +432,7 @@ function onWheel(e){
   if(Math.abs(wheelAccum)>=48){
     const stepDir=wheelAccum>0?1:-1;
     wheelAccum=0;
-    const next=clamp(currentScreen+stepDir,0,1);
+    const next=clamp(currentScreen+stepDir,0,maxScreen);
     if(next!==currentScreen){
       cooldownDir=stepDir;
       cooldownUntil=now+1250;
@@ -409,7 +442,7 @@ function onWheel(e){
       edgeRippleAt=now;
       if(currentScreen===0&&window.__poolHero){
         window.__poolHero.drop(vw*0.5, 42, 34, 0.55);
-      }else if(currentScreen===1&&window.__dirMap){
+      }else if(currentScreen===1&&maxScreen===1&&window.__dirMap){
         window.__dirMap.drop(vw*0.5, vh-46, 34, 0.55);
       }
     }
@@ -426,12 +459,15 @@ window.addEventListener('touchstart',e=>{
     if(e.target.closest('.float,.mini-ball,button,a')){touchStart=null;return;}
     touchStart={x:t0.clientX,y:t0.clientY,at:performance.now(),screen:0};
   }else if(currentScreen===1){
-    // On directory, allow swipe-down from upper band to return cleanly to cover without blocking water steering
-    if(t0.clientY<Math.max(120,vh*0.22)&&!e.target.closest('.map-island,.map-pill')){
+    // On directory, allow swipe from top band (up to cover) or bottom band (down to beach) without blocking water steering
+    if((t0.clientY<Math.max(120,vh*0.22)||t0.clientY>vh-Math.max(120,vh*0.22))&&!e.target.closest('.map-island,.map-pill,.map-to-beach-btn')){
       touchStart={x:t0.clientX,y:t0.clientY,at:performance.now(),screen:1};
     }else{
       touchStart=null;
     }
+  }else if(currentScreen===2){
+    if(e.target.closest('#sand-pad,.sand-pad-shell,.beach-tool,button,a')){touchStart=null;return;}
+    touchStart={x:t0.clientX,y:t0.clientY,at:performance.now(),screen:2};
   }
 },{passive:true});
 
@@ -447,6 +483,8 @@ window.addEventListener('touchend',e=>{
   if(dt>650||Math.abs(dy)<54||Math.abs(dy)<Math.abs(dx)*1.3)return;
   if(scr===0&&dy<0)go(1);
   else if(scr===1&&dy>0)go(0);
+  else if(scr===1&&dy<0&&maxScreen>=2)go(2);
+  else if(scr===2&&dy>0)go(1);
 },{passive:true});
 
 window.addEventListener('touchmove',e=>{
@@ -472,6 +510,17 @@ window.addEventListener('keydown',e=>{
     if(e.key==='PageUp'||e.key==='Home'){
       e.preventDefault();
       go(0);
+    }else if((e.key==='PageDown'||e.key==='End')&&maxScreen>=2){
+      e.preventDefault();
+      go(2);
+    }
+  }else if(currentScreen===2){
+    if(e.key==='ArrowUp'||e.key==='PageUp'){
+      e.preventDefault();
+      go(1);
+    }else if(e.key==='Home'){
+      e.preventDefault();
+      go(0);
     }
   }
 });
@@ -480,20 +529,28 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('scroll',()=>{
   if(!isHomeMode()||activeAnim)return;
   if(performance.now()-lastAnimEndAt<260)return;
-  const y=window.scrollY, h=dir.offsetTop||window.innerHeight;
+  const y=window.scrollY;
   if(scrollCue)scrollCue.classList.toggle('is-hidden',y>70);
   clearTimeout(settleTimer);
-  if(y>24&&y<h-24){
+  const stops=[0,dir.offsetTop||window.innerHeight];
+  if(beach)stops.push(beach.offsetTop||stops[1]*2);
+  let nearest=0, bestDist=Infinity;
+  stops.forEach((sy,idx)=>{
+    const d=Math.abs(y-sy);
+    if(d<bestDist){bestDist=d;nearest=idx;}
+  });
+  if(bestDist>24){
     settleTimer=setTimeout(()=>{
       if(!isHomeMode()||activeAnim)return;
-      const ny=window.scrollY, nh=dir.offsetTop||window.innerHeight;
-      if(ny>20&&ny<nh-20){
-        const target=currentScreen===1?(ny<nh*0.38?0:1):(ny>nh*0.62?1:0);
-        go(target,{quick:true});
-      }
+      const ny=window.scrollY;
+      const nStops=[0,dir.offsetTop||window.innerHeight];
+      if(beach)nStops.push(beach.offsetTop||nStops[1]*2);
+      let tIdx=0, bd=Infinity;
+      nStops.forEach((sy,idx)=>{const d=Math.abs(ny-sy);if(d<bd){bd=d;tIdx=idx;}});
+      if(bd>20)go(tIdx,{quick:true});
     },220);
   }else{
-    currentScreen=y>=h*0.5?1:0;
+    currentScreen=nearest;
   }
 },{passive:true});
 
@@ -507,13 +564,17 @@ window.addEventListener('poolreturn',e=>{
   cancelActiveTransition();
   clearTimeout(settleTimer);
   const restoredY=typeof e.detail?.y==='number'?e.detail.y:window.scrollY;
-  currentScreen=restoredY>(dir.offsetTop||window.innerHeight)*0.45?1:0;
+  currentScreen=detectScreen(restoredY);
   lastAnimEndAt=performance.now();
   window.scrollTo({top:screenTop(currentScreen),behavior:'instant'});
-  if(scrollCue)scrollCue.classList.toggle('is-hidden',currentScreen===1);
+  if(scrollCue)scrollCue.classList.toggle('is-hidden',currentScreen>0);
   if(currentScreen===1){
     if(window.__poolHero)window.__poolHero.finishExit();
     dir.focus({preventScroll:true});
+  }else if(currentScreen===2&&beach){
+    if(window.__poolHero)window.__poolHero.finishExit();
+    if(window.__beachScene)window.__beachScene.onEnter();
+    beach.focus({preventScroll:true});
   }else{
     if(window.__dirMap)window.__dirMap.finishExit();
     if(window.__poolHero)window.__poolHero.resetIdle();

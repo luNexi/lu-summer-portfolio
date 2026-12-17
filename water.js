@@ -5,8 +5,8 @@ function makeWater(pool, opts) {
   const flatCanvas = cfg.flat || document.querySelector('#ripples');
   const withTitle = cfg.withTitle !== false;
   const wide=new Image(), tall=new Image(), title=new Image();
-  const wideSrc = cfg.wideSrc || 'assets/wide.jpg';
-  const tallSrc = cfg.tallSrc || 'assets/tall.jpg';
+  const wideSrc = cfg.wideSrc || 'assets/wide.jpg?v=20261216r';
+  const tallSrc = cfg.tallSrc || 'assets/tall.jpg?v=20261216r';
   wide.decoding='async'; tall.decoding='async'; title.decoding='async';
   if (withTitle) title.fetchPriority='high';
   let wideStarted=false, tallStarted=false, titleStarted=false, bootStarted=false;

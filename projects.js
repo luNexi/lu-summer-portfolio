@@ -92,3 +92,24 @@ const postcardConfig = {
     { label: '邮箱', value: 'hello@lu.design', hint: '可在 projects.js 中替换邮箱' }
   ]
 };
+
+// 第三屏「浅滩海岸 · 个人技能与简历」配置（随时可改）
+const beachConfig = {
+  title: '个人技能',
+  resumeLabel: '下载简历',
+  resumeUrl: '', // 填入简历 PDF 路径或链接，例如 'assets/Lu-Resume.pdf' 或 'https://...'
+  resumeFilename: 'Lu-个人简历.pdf',
+  foxQuotes: [
+    '沙滩晒太阳改一稿 ~',
+    'Codex 搭组件真快！',
+    '先喝口椰汁再对齐 1px',
+    '脚下沙滩可以点下载简历哦',
+    'Blender 渲染出图中…'
+  ],
+  tools: [
+    { id: 'figma',   name: 'Figma',   x: 0.140, y: 0.61, rot: -7 },
+    { id: 'blender', name: 'Blender', x: 0.285, y: 0.59, rot: 6  },
+    { id: 'codex',   name: 'Codex',   x: 0.165, y: 0.76, rot: 7  },
+    { id: 'claude',  name: 'Claude',  x: 0.315, y: 0.75, rot: -6 }
+  ]
+};

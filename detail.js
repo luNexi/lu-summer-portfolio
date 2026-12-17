@@ -160,7 +160,7 @@ function route(restore,isInit=false){
   const [id,part]=path();
   const p=allChapters.find(c=>c.id===id);
   const idx=p&&works[p.id][Number(part)-1]?Number(part)-1:0;
-  const pool=$('pool'), dir=$('directory');
+  const pool=$('pool'), dir=$('directory'), beach=$('beach');
 
   if(p){
     activeModuleId=p.id;
@@ -175,6 +175,7 @@ function route(restore,isInit=false){
         clearTransition();
         pool.hidden=true;
         dir.hidden=true;
+        if(beach)beach.hidden=true;
         document.documentElement.classList.add('reading');
         const seq=page.querySelector('.sequence');
         if(seq)seq.focus({preventScroll:true});
@@ -184,6 +185,7 @@ function route(restore,isInit=false){
 
     pool.hidden=true;
     if(dir)dir.hidden=true;
+    if(beach)beach.hidden=true;
     page.hidden=false;
     document.documentElement.classList.add('reading');
     render(p,idx,restore);
@@ -205,6 +207,7 @@ function route(restore,isInit=false){
   document.documentElement.classList.remove('reading');
   pool.hidden=false;
   if(dir)dir.hidden=false;
+  if(beach)beach.hidden=false;
   const y=typeof restore==='number'?restore:(id==='directory'?(dir?dir.offsetTop:window.innerHeight):0);
   jump(y);
   window.dispatchEvent(new CustomEvent('poolreturn',{detail:{y}}));

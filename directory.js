@@ -23,8 +23,8 @@ const normAngle=a=>{while(a>Math.PI)a-=Math.PI*2;while(a<-Math.PI)a+=Math.PI*2;r
 const mapWater=makeWater(dir,{
   canvas:document.getElementById('map-surface'),
   flat:document.getElementById('map-ripples'),
-  wideSrc:'assets/map-water.jpg',
-  tallSrc:'assets/map-water-tall.jpg',
+  wideSrc:'assets/map-water.jpg?v=20261216r',
+  tallSrc:'assets/map-water-tall.jpg?v=20261216r',
   sunlight:0.78,
   withTitle:false,
   defer:true

@@ -1,0 +1,320 @@
+/* ========== Screen 3: Summer Shoreline & Sandy Beach (#beach) ========== */
+#beach{
+  position:relative;
+  width:100%;height:100vh;height:100dvh;min-height:min(640px,100svh);
+  margin:0;padding:0;isolation:isolate;overflow:hidden;
+  background:#f5dfae url("assets/beach-bg.jpg") center top / cover no-repeat;
+  user-select:none;-webkit-user-select:none;
+  touch-action:pan-y pinch-zoom;
+  outline:none;
+}
+.sand-svg-defs{
+  position:absolute;width:0;height:0;overflow:hidden;pointer-events:none;
+}
+
+/* Top seamless sea tint feather so scroll seam from #directory ocean stays invisible */
+#beach::before{
+  content:'';position:absolute;inset:0 0 auto 0;height:38px;z-index:1;pointer-events:none;
+  background:linear-gradient(180deg,rgba(24,175,236,.34) 0%,rgba(24,175,236,0) 100%);
+}
+
+/* Soft ambient tide shimmer over the hand-painted shoreline */
+#shore-wave{
+  position:absolute;left:0;top:0;width:100%;height:38%;z-index:2;
+  pointer-events:none;display:block;
+}
+
+/* Minimal Top-Left Navigation HUD */
+.beach-hud-top{
+  position:absolute;top:clamp(14px,2.4vh,26px);left:clamp(16px,2.6vw,34px);
+  z-index:14;display:flex;align-items:center;gap:10px;
+}
+.beach-hud-left{display:flex;align-items:center;gap:10px}
+
+.beach-pill{
+  display:inline-flex;align-items:center;gap:7px;
+  padding:8px 16px;border-radius:999px;
+  background:rgba(255,253,245,.95);
+  border:2.5px solid #3a3854;
+  color:#115c9f;font-size:.9rem;font-weight:800;letter-spacing:.03em;
+  box-shadow:2px 4px 0 rgba(14,116,192,.28);
+  text-decoration:none;cursor:pointer;
+  transition:transform .26s cubic-bezier(.34,1.56,.64,1),background .2s ease,box-shadow .22s ease;
+}
+.beach-pill svg{width:16px;height:16px;flex:none}
+.beach-pill:hover{
+  transform:translateY(-2px) scale(1.03);
+  background:#ffffff;
+  box-shadow:2px 6px 0 rgba(14,116,192,.34);
+}
+.beach-pill:active{transform:translateY(0) scale(.97)}
+
+/* Main Beach Stage */
+.beach-stage{
+  position:absolute;inset:0;z-index:5;
+  overflow:hidden;
+}
+
+/* ========== "个人技能" Imprinted Directly Into the Golden Sand ========== */
+.beach-skills-head{
+  position:absolute;
+  left:clamp(46px,8.8vw,136px);
+  top:clamp(320px,45.5vh,425px);
+  z-index:6;
+  pointer-events:none;
+  opacity:0;
+  transform:rotate(-2.5deg) translateY(10px);
+  transition:opacity .52s ease,transform .56s cubic-bezier(.22,1,.36,1);
+}
+#beach.is-entered .beach-skills-head{
+  opacity:1;
+  transform:rotate(-2.5deg);
+}
+.beach-skills-title{
+  margin:0;
+  font-size:clamp(2.15rem,3.4vw,3.1rem);
+  font-weight:900;
+  letter-spacing:.12em;
+  line-height:1.15;
+  color:rgba(156,104,40,.56);
+  text-shadow:
+    1.8px 2.2px 0 rgba(255,249,226,.92),
+    -1px -1.2px 1.2px rgba(126,76,20,.42),
+    0 0 8px rgba(178,124,52,.14);
+}
+
+/* ========== 5 Tool Logos Imprinted Directly Into the Beach Sand ========== */
+.beach-tools{
+  position:absolute;inset:0;z-index:8;
+  pointer-events:none;
+}
+.beach-tool{
+  position:absolute;left:0;top:0;
+  pointer-events:auto;
+  cursor:grab;touch-action:none;
+  padding:8px;border:0;background:none;
+  transform:translate3d(calc(var(--tx,0px) - 50%),calc(var(--ty,0px) - 50%),0);
+  will-change:transform;
+  outline:none;
+}
+.beach-tool.is-dragging{cursor:grabbing;z-index:20}
+.beach-tool-stamp{
+  position:relative;
+  display:flex;flex-direction:column;align-items:center;gap:6px;
+  transform:rotate(var(--rot,0deg)) scale(1);
+  transition:transform .34s cubic-bezier(.34,1.56,.64,1),filter .26s ease,opacity .42s ease;
+}
+.beach-tool-svg{
+  width:clamp(42px,3.7vw,54px);
+  height:clamp(42px,3.7vw,54px);
+  display:block;
+  overflow:visible;
+}
+.beach-tool-label{
+  font-size:clamp(.74rem,.86vw,.86rem);
+  font-weight:900;
+  letter-spacing:.08em;
+  color:rgba(154,102,38,.58);
+  text-shadow:
+    1.2px 1.5px 0 rgba(255,249,226,.9),
+    -.8px -.9px .8px rgba(124,74,18,.34);
+  transition:color .24s ease;
+}
+.beach-tool:hover .beach-tool-stamp,
+.beach-tool:focus-visible .beach-tool-stamp{
+  transform:rotate(calc(var(--rot,0deg) * .35)) scale(1.09);
+}
+.beach-tool:hover .beach-tool-label,
+.beach-tool:focus-visible .beach-tool-label{
+  color:rgba(128,78,22,.82);
+}
+.beach-tool.is-dragging .beach-tool-stamp{
+  transform:rotate(0deg) scale(1.13);
+}
+
+/* Entrance stagger for sand-stamped logos */
+#beach:not(.is-entered) .beach-tool-stamp{
+  opacity:0;
+  transform:rotate(var(--rot,0deg)) scale(.86);
+}
+#beach.is-entered .beach-tool-stamp{
+  opacity:1;
+  transition:opacity .46s ease var(--td,0ms),transform .48s cubic-bezier(.34,1.4,.64,1) var(--td,0ms);
+}
+#beach.is-entered .beach-tool:hover .beach-tool-stamp,
+#beach.is-entered .beach-tool.is-dragging .beach-tool-stamp{
+  transition-delay:0ms;
+}
+
+/* Golden sand dust puffs when nudging/dragging stamped logos */
+.beach-dust-layer{
+  position:absolute;inset:0;z-index:7;pointer-events:none;
+}
+.sand-speck{
+  position:absolute;border-radius:50%;pointer-events:none;
+  background:#d8a358;
+  box-shadow:0 0 0 1px rgba(255,246,214,.65);
+  animation:sand-puff .52s cubic-bezier(.22,1,.36,1) forwards;
+}
+@keyframes sand-puff{
+  0%{opacity:.9;transform:translate(0,0) scale(1)}
+  100%{opacity:0;transform:translate(var(--dx,0px),var(--dy,-16px)) scale(.2)}
+}
+
+/* ========== Left-Facing Cover Fox on Beach Chair ========== */
+.beach-fox-zone{
+  position:absolute;
+  right:clamp(38px,7.2vw,124px);
+  bottom:clamp(98px,14.5vh,148px);
+  width:clamp(320px,33.5vw,485px);
+  z-index:9;
+  pointer-events:none;
+  display:flex;flex-direction:column;align-items:center;
+}
+.beach-fox-btn{
+  position:relative;
+  width:100%;padding:0;border:0;background:none;
+  cursor:pointer;pointer-events:auto;
+  outline:none;
+}
+/* Warm sand shadow beneath chair legs & coconut */
+.beach-fox-btn::before{
+  content:'';position:absolute;
+  left:6%;right:6%;bottom:1%;height:14%;z-index:-1;
+  border-radius:50%;
+  background:radial-gradient(ellipse at center,rgba(156,104,38,.36) 0%,rgba(156,104,38,.12) 56%,rgba(156,104,38,0) 78%);
+  filter:blur(4px);
+}
+.beach-fox-art{
+  display:block;width:100%;max-height:56vh;height:auto;object-fit:contain;
+  transform-origin:52% 88%;
+  filter:drop-shadow(0 6px 12px rgba(152,102,38,.16));
+  animation:fox-palm-breeze 6.2s ease-in-out infinite;
+  transition:transform .28s cubic-bezier(.34,1.56,.64,1);
+}
+.beach-fox-btn.is-boop .beach-fox-art{
+  animation:fox-boop .42s cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes fox-palm-breeze{
+  0%,100%{transform:rotate(0deg) scale(1)}
+  50%{transform:rotate(.8deg) scale(1.006)}
+}
+@keyframes fox-boop{
+  0%{transform:scale(1)}
+  40%{transform:scale(1.04,.97) rotate(1.3deg)}
+  100%{transform:scale(1)}
+}
+
+/* Cute speech bubble popping near the left-facing fox */
+.fox-quote{
+  position:absolute;
+  left:4%;top:-6%;z-index:12;
+  padding:7px 14px;border-radius:999px;
+  background:rgba(255,253,245,.97);
+  border:2.5px solid #3a3854;
+  color:#3a3854;font-size:.82rem;font-weight:800;letter-spacing:.02em;
+  white-space:nowrap;pointer-events:none;
+  box-shadow:2px 4px 0 rgba(164,114,44,.28);
+  opacity:0;transform:translateY(8px) scale(.86);
+  transition:opacity .22s ease,transform .3s cubic-bezier(.34,1.56,.64,1);
+}
+.fox-quote.is-show{
+  opacity:1;transform:translateY(0) scale(1);
+}
+
+/* ========== Carved-in-Sand "下载简历" Link Right at the Fox's Feet ========== */
+.sand-resume-link{
+  position:absolute;
+  left:26%;
+  bottom:clamp(-72px,-7.8vh,-52px);
+  z-index:14;
+  display:block;
+  width:clamp(205px,18vw,264px);
+  padding:4px;
+  text-decoration:none;
+  cursor:pointer;
+  pointer-events:auto;
+  transform:translateX(-50%) rotate(8deg);
+  transform-origin:center center;
+  transition:transform .28s cubic-bezier(.34,1.56,.64,1),filter .24s ease;
+  outline:none;
+}
+.sand-resume-svg{
+  display:block;width:100%;height:auto;overflow:visible;
+}
+.sand-resume-link:hover,
+.sand-resume-link:focus-visible{
+  transform:translateX(-50%) rotate(5deg) scale(1.09) translateY(-2px);
+  filter:drop-shadow(0 4px 10px rgba(176,118,40,.28));
+}
+.sand-resume-link:active{
+  transform:translateX(-50%) rotate(6deg) scale(.98);
+}
+.sand-resume-link:hover .sand-resume-arrow{
+  animation:sand-arrow-bob .75s ease-in-out infinite;
+}
+@keyframes sand-arrow-bob{
+  0%,100%{transform:translate(206px,18px)}
+  50%{transform:translate(206px,22px)}
+}
+
+/* Directory bottom-right button to glide down to the beach */
+.map-to-beach-btn{
+  position:absolute;
+  right:clamp(16px,2.4vw,30px);
+  bottom:clamp(14px,2.4vh,24px);
+  z-index:14;
+  display:inline-flex;align-items:center;gap:6px;
+  padding:8px 16px;border-radius:999px;
+  background:rgba(255,253,245,.94);
+  border:2.5px solid #3a3854;
+  color:#9c5d1d;font-size:.88rem;font-weight:800;letter-spacing:.03em;
+  box-shadow:2px 4px 0 rgba(10,118,206,.34);
+  cursor:pointer;
+  opacity:0;transform:translateY(14px);
+  transition:opacity .45s ease .32s,transform .48s cubic-bezier(.34,1.56,.64,1) .32s,background .2s ease;
+}
+#directory.is-revealed .map-to-beach-btn{
+  opacity:1;transform:none;
+}
+#directory.is-revealed .map-to-beach-btn:hover{
+  transition-delay:0s;
+  transform:translateY(-2px) scale(1.04);
+  background:#fff7dc;
+}
+.map-to-beach-btn svg{width:15px;height:15px}
+
+/* ========== Responsive Portrait / Compact Screens ========== */
+@media(max-width:900px),(orientation:portrait){
+  .beach-skills-head{
+    left:clamp(28px,6vw,58px);top:44.5%;
+  }
+  .beach-skills-title{font-size:clamp(1.85rem,4.6vw,2.45rem)}
+  .beach-tool-svg{width:clamp(38px,5.8vw,50px);height:clamp(38px,5.8vw,50px)}
+  .beach-tool-label{font-size:clamp(.72rem,1.2vw,.82rem)}
+  .beach-fox-zone{
+    right:16px;bottom:76px;
+    width:min(56vw,380px);
+  }
+  .beach-fox-art{max-height:42vh}
+  .sand-resume-link{
+    left:26%;bottom:-56px;width:clamp(168px,24vw,210px);
+    transform:translateX(-50%) rotate(6deg);
+  }
+  .sand-resume-link:hover,
+  .sand-resume-link:focus-visible{
+    transform:translateX(-50%) rotate(4deg) scale(1.08) translateY(-2px);
+  }
+  .sand-resume-link:active{
+    transform:translateX(-50%) rotate(5deg) scale(.98);
+  }
+  .map-to-beach-btn{
+    padding:6px 12px;font-size:.78rem;border-width:2px;
+    bottom:clamp(54px,7.5vh,72px);right:14px;
+  }
+}
+
+@media(prefers-reduced-motion:reduce){
+  .beach-fox-art,.sand-speck,.sand-resume-arrow{animation:none!important}
+  .beach-skills-head,#beach .beach-tool-stamp{opacity:1!important;transform:none!important;transition:none!important}
+}

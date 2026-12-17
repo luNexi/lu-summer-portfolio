@@ -9,7 +9,8 @@
 <link rel="preload" as="image" href="assets/greeting.png">
 <link rel="stylesheet" href="style.css?v=20261216b">
 <link rel="stylesheet" href="directory.css?v=20261216l">
-<link rel="stylesheet" href="detail.css?v=20261216l">
+<link rel="stylesheet" href="beach.css?v=20261216r">
+<link rel="stylesheet" href="detail.css?v=20261216r">
 </head>
 <body>
 <main id="pool" aria-label="Project pool">
@@ -40,12 +41,66 @@
       <img src="assets/mini-ball-1.png" alt="" aria-hidden="true" draggable="false" loading="lazy" decoding="async">
       <span id="map-score-text">彩球 0 / 5</span>
     </button>
-    <button id="back-to-pool" class="map-pill back-pool-btn" type="button" aria-label="回到顶部">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
-      <span>回到顶部</span>
-    </button>
   </div>
   <div class="map-hint" aria-hidden="true">点击浮岛 · 小熊划水直达 &nbsp;|&nbsp; 方向键或按住水面自由冲浪</div>
+</section>
+<section id="beach" aria-label="浅滩海岸 · 个人技能与简历" tabindex="-1">
+  <!-- Shared SVG sand-imprint bevel filter so skills title, tool logos & resume link look genuinely pressed into the sand -->
+  <svg class="sand-svg-defs" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <filter id="sand-imprint" x="-18%" y="-18%" width="136%" height="144%" color-interpolation-filters="sRGB">
+        <!-- Sunlit bottom-right sand rim outside the carved impression -->
+        <feGaussianBlur in="SourceAlpha" stdDeviation="1.0" result="hiBlur"/>
+        <feOffset in="hiBlur" dx="2.0" dy="2.2" result="hiOff"/>
+        <feFlood flood-color="#fff9e4" flood-opacity="0.92" result="hiColor"/>
+        <feComposite in="hiColor" in2="hiOff" operator="in" result="hiGlow"/>
+        <feComposite in="hiGlow" in2="SourceAlpha" operator="out" result="sunlitRim"/>
+
+        <!-- Base warm wet-sand depression fill -->
+        <feFlood flood-color="#b47c36" flood-opacity="0.52" result="baseFill"/>
+        <feComposite in="baseFill" in2="SourceAlpha" operator="in" result="groove"/>
+
+        <!-- Top-left inner shadow cast inside the sunken sand groove -->
+        <feOffset in="SourceAlpha" dx="2.2" dy="2.5" result="inOff"/>
+        <feComposite in="SourceAlpha" in2="inOff" operator="out" result="inEdge"/>
+        <feGaussianBlur in="inEdge" stdDeviation="1.35" result="inBlur"/>
+        <feFlood flood-color="#7c4b14" flood-opacity="0.56" result="inColor"/>
+        <feComposite in="inColor" in2="inBlur" operator="in" result="innerShadow"/>
+        <feComposite in="innerShadow" in2="SourceAlpha" operator="in" result="innerClipped"/>
+
+        <feMerge>
+          <feMergeNode in="sunlitRim"/>
+          <feMergeNode in="groove"/>
+          <feMergeNode in="innerClipped"/>
+        </feMerge>
+      </filter>
+    </defs>
+  </svg>
+  <canvas id="shore-wave" aria-hidden="true"></canvas>
+  <div class="beach-stage">
+    <header class="beach-skills-head">
+      <h2 id="beach-skills-title-text" class="beach-skills-title">个人技能</h2>
+    </header>
+    <div id="beach-dust" class="beach-dust-layer" aria-hidden="true"></div>
+    <div id="beach-tools" class="beach-tools" aria-label="印在沙滩上的个人技能工具"></div>
+    <div class="beach-fox-zone">
+      <div id="fox-quote" class="fox-quote" aria-live="polite"></div>
+      <button id="beach-fox-btn" class="beach-fox-btn" type="button" aria-label="沙滩椅上用笔记本的小狐狸，点一下互动">
+        <img class="beach-fox-art" src="assets/beach-fox.png?v=20261216r" alt="躺在沙滩椅上使用笔记本电脑的小狐狸" draggable="false" loading="lazy" decoding="async">
+      </button>
+      <a id="beach-resume-btn" class="sand-resume-link" href="#" aria-label="下载个人简历">
+        <svg class="sand-resume-svg" viewBox="0 0 260 76" aria-hidden="true">
+          <g filter="url(#sand-imprint)">
+            <text x="112" y="42" text-anchor="middle" font-size="34" font-weight="900" letter-spacing="5" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" fill="#000">下载简历</text>
+            <g class="sand-resume-arrow" transform="translate(206 18)" fill="none" stroke="#000" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2v18m0 0-7-7m7 7 7-7M3 26h18"/>
+            </g>
+            <path d="M28 59 Q128 54 226 61" fill="none" stroke="#000" stroke-width="3.6" stroke-linecap="round"/>
+          </g>
+        </svg>
+      </a>
+    </div>
+  </div>
 </section>
 <main id="detail" hidden></main>
 <dialog id="lightbox" aria-label="放大浏览">
@@ -55,12 +110,13 @@
   </button>
 </dialog>
 <dialog id="postcard-dialog" class="postcard-dialog" aria-label="Lu 的隐藏夏日明信片"></dialog>
-<script src="projects.js?v=20261216f"></script>
-<script src="water.js?v=20261216b"></script>
+<script src="projects.js?v=20261216r"></script>
+<script src="water.js?v=20261216r"></script>
 <script src="pool.js?v=20261216b"></script>
 <script src="works.js?v=20261216f"></script>
-<script src="directory.js?v=20261216l"></script>
-<script src="voyage.js?v=20261216l"></script>
-<script src="detail.js?v=20261216l"></script>
+<script src="directory.js?v=20261216r"></script>
+<script src="beach.js?v=20261216s"></script>
+<script src="voyage.js?v=20261216m"></script>
+<script src="detail.js?v=20261216m"></script>
 </body>
 </html>

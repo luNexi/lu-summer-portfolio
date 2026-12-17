@@ -4,12 +4,12 @@ html.reading,.reading body{height:100%;overflow:hidden;scroll-behavior:auto}
   --rail:clamp(90px,7.35vw,124px);
   --edge:clamp(22px,3.9vmin,60px);
   position:fixed;inset:0;z-index:40;width:100%;height:100dvh;
-  background:#4edef0 url("assets/wide.jpg") center / 100% 100% no-repeat;
+  background:#4edef0 url("assets/wide.jpg?v=20261216r") center / 100% 100% no-repeat;
   padding: max(var(--edge),env(safe-area-inset-top)) max(var(--edge),env(safe-area-inset-right))
     max(var(--edge),env(safe-area-inset-bottom)) calc(var(--rail) + env(safe-area-inset-left))
 }
 @media(orientation:portrait){
-  #detail{background-image:url("assets/tall.jpg")}
+  #detail{background-image:url("assets/tall.jpg?v=20261216r")}
 }
 #detail .detail-palm{
   position:fixed;top:0;right:0;z-index:0;pointer-events:none;
