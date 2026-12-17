@@ -1,35 +1,42 @@
-/* ========== Hero Bottom Scroll Cue ========== */
+/* Raised golden surf shortcut */
 .scroll-cue{
-  position:absolute;left:50%;bottom:clamp(16px,2.8vh,28px);z-index:14;
+  --depth:clamp(8px,1vw,15px);
+  position:absolute;left:50%;bottom:max(9%,env(safe-area-inset-bottom));z-index:14;
   transform:translateX(-50%);
-  display:inline-flex;align-items:center;gap:7px;
-  padding:9px 18px 9px 20px;border-radius:999px;
-  color:#fffef8;font-size:.94rem;font-weight:700;letter-spacing:.05em;
-  background:rgba(10,126,204,.28);
-  border:1.5px solid rgba(255,255,255,.68);
-  backdrop-filter:blur(12px) saturate(145%);
-  -webkit-backdrop-filter:blur(12px) saturate(145%);
-  box-shadow:0 8px 22px rgba(4,92,168,.24),inset 0 1px 0 rgba(255,255,255,.45);
-  transition:transform .28s cubic-bezier(.34,1.56,.64,1),background .24s ease,opacity .34s ease,box-shadow .28s ease;
-  animation:cue-float 2.6s ease-in-out infinite;
+  display:grid;place-items:center;isolation:isolate;
+  width:clamp(210px,20vw,324px);height:clamp(64px,5.6vw,92px);
+  border-radius:14% / 44%;
+  background:linear-gradient(90deg,#ff9b09,#ed7604 15%,#ff9411 48%,#ed7506 87%,#ffa024);
+  box-shadow:0 2px 0 1px #ffda67,0 5px 0 #cc680e,
+             0 11px 0 1px #0087b96b,0 16px 16px #026aa75e;
+  color:#ad4004;font-size:clamp(27px,2.45vw,40px);
+  font-weight:900;letter-spacing:.07em;text-indent:.07em;
+  text-shadow:0 2px 0 #fff49c;-webkit-text-stroke:.036em;
+  transition:transform .16s ease,filter .16s ease,opacity .14s;
 }
-.scroll-cue svg{width:18px;height:18px;animation:cue-chevron 1.8s ease-in-out infinite}
-.scroll-cue:hover{
-  background:rgba(10,140,222,.44);
-  box-shadow:0 12px 28px rgba(4,92,168,.32),inset 0 1px 0 rgba(255,255,255,.68);
-  animation-play-state:paused;
-  transform:translateX(-50%) translateY(-2px) scale(1.04);
+.scroll-cue::before{
+  content:"";position:absolute;z-index:-1;inset:0;
+  border-radius:inherit;border:2px solid #fff496;
+  background:
+    radial-gradient(ellipse 6% 5% at 16% 10%,#fff 0%,#fff9 54%,transparent 100%),
+    linear-gradient(174deg,#fffce982 8%,#fff8a54f 43%,transparent 44%),
+    linear-gradient(#fff382 1%,#ffdf1b 38%,#ffbf02 78%,#ffa611);
+  box-shadow:inset 0 4px 4px #ffffd5,inset 0 -4px 4px #ffdf41,0 3px 4px #dc590536;
 }
-.scroll-cue.is-hidden{
-  opacity:0;pointer-events:none;transform:translateX(-50%) translateY(14px);
+.scroll-cue::before,.scroll-cue span{
+  transform:translateY(calc(-1 * var(--depth)));
+  transition:transform .15s ease;
 }
-@keyframes cue-float{
-  0%,100%{transform:translateX(-50%) translateY(0)}
-  50%{transform:translateX(-50%) translateY(5px)}
+@media(hover:hover){
+  .scroll-cue:hover{--depth:clamp(11px,1.25vw,18px);filter:brightness(1.045)}
 }
-@keyframes cue-chevron{
-  0%,100%{transform:translateY(-1px)}
-  50%{transform:translateY(3px)}
+.scroll-cue:active{--depth:2px;filter:brightness(.98)}
+.scroll-cue:focus-visible{outline:3px solid white;outline-offset:6px}
+.scroll-cue.is-hidden,#pool:is(.is-voyage-out,.is-surf-returning) .scroll-cue{
+  opacity:0;pointer-events:none;
+}
+@media(max-height:540px){
+  .scroll-cue{width:182px;height:50px;font-size:24px;bottom:max(6%,env(safe-area-inset-bottom))}
 }
 
 /* ========== Interactive Bear Surfing Islands Directory (#directory) ========== */
@@ -356,7 +363,7 @@
 }
 
 @media(prefers-reduced-motion:reduce){
-  .scroll-cue,.scroll-cue svg,
+  .scroll-cue,
   .map-palm,.map-island .island-float{animation:none!important}
   .map-island .island-body,.map-ball,.map-hud-top,.map-hint{opacity:1!important;transform:none!important;transition:none!important}
   .map-hint{transform:translateX(-50%)!important}

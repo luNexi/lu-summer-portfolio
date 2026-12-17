@@ -1,3 +1,17 @@
+// Only the multi-file offline preview needs same-origin texture data.
+let localTextures;
+function loadLocalTextures(){
+  if(!localTextures){
+    localTextures=new Promise(resolve=>{
+      const script=document.createElement('script');
+      script.src='local-water.js';
+      script.onload=script.onerror=()=>resolve(window.localWaterImages || {});
+      document.head.append(script);
+    });
+  }
+  return localTextures;
+}
+
 // A damped height field. Supports multiple independent pool/map water instances.
 function makeWater(pool, opts) {
   const cfg = opts || {};
@@ -10,7 +24,11 @@ function makeWater(pool, opts) {
   wide.decoding='async'; tall.decoding='async'; title.decoding='async';
   if (withTitle) title.fetchPriority='high';
   let wideStarted=false, tallStarted=false, titleStarted=false, bootStarted=false;
-  function loadImg(img, src, high){
+  async function loadImg(img, src, high){
+    if(location.protocol==='file:' && !src.startsWith('data:')){
+      const textures=await loadLocalTextures();
+      src=textures[src.split('?')[0]] || src;
+    }
     if(high) img.fetchPriority='high';
     img.src=src;
     return img.decode().catch(()=>new Promise(res=>{
@@ -219,7 +237,7 @@ function makeWater(pool, opts) {
       }
       float bright=dot(waves,vec2(-.62,-.78));
       float reflection=smoothstep(.19,.50,bright);
-      col=mix(col,vec3(.07,.45,.86),smoothstep(.14,.82,-bright)*water*.42);
+      col=mix(col,vec3(.32,.87,1.),smoothstep(.14,.82,-bright)*water*.26);
       col=mix(col,vec3(1.,.99,.94),water*(.58*reflection+.085*smoothstep(.02,.24,bright)));
       gl_FragColor=vec4(col,1.);
     }
@@ -283,19 +301,20 @@ function makeWater(pool, opts) {
       ctx.drawImage(basin,0,0,w,hgt);
       try{bg=ctx.getImageData(0,0,w,hgt).data;output=ctx.createImageData(w,hgt)}
       catch{bg=null;ctx.clearRect(0,0,w,hgt)}
-      if(sunlight){
+      if(sunlight || !bg){
         glow.width=cols;glow.height=rows;
         glints=lightCtx.createImageData(cols,rows);
       }
     };
     // Overlay the same light field even on file:// when pixel reads are blocked.
     function lightOverlay(){
-      if(!sunlight)return;
+      if(!sunlight && bg)return;
       const pixels=glints.data;
       for(let i=0;i<pixels.length;i+=4){
         const focus=field[i+2]/255;
         pixels[i]=221;pixels[i+1]=252;pixels[i+2]=255;
-        pixels[i+3]=Math.max(0,focus-.12)*110*cfg.sunlight;
+        const ripple=bg?0:Math.hypot(field[i]-128,field[i+1]-128);
+        pixels[i+3]=Math.max(0,focus-.12)*110*(cfg.sunlight||0)+Math.min(116,ripple*1.1);
       }
       lightCtx.putImageData(glints,0,0);
       ctx.drawImage(glow,0,0,w,hgt);
@@ -303,12 +322,7 @@ function makeWater(pool, opts) {
     render=t=>{
       if(!bg){
         ctx.drawImage(basin,0,0,w,hgt);
-        for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
-          const v=field[(j*cols+i)*4]-128;if(Math.abs(v)<6)continue;
-          ctx.fillStyle=v>0?'#fff':'#024c8e';ctx.globalAlpha=Math.min(.7,Math.abs(v)/200);
-          ctx.fillRect(i*w/cols,j*hgt/rows,w/cols+1,hgt/rows+1);
-        }
-        ctx.globalAlpha=1;lightOverlay();return;
+        lightOverlay();return;
       }
       const data=output.data;
       for(let j=0;j<hgt;j++){
@@ -319,7 +333,7 @@ function makeWater(pool, opts) {
           const x=Math.max(0,Math.min(w-1,Math.round(i+drift+dx*.17)));
           const y=Math.max(0,Math.min(hgt-1,Math.round(j+dy*.17)));
           const s=(y*w+x)*4,d=(j*w+i)*4;
-          const light=-(dx+dy)*.29;
+          const light=Math.max(0,-(dx+dy)*.24);
           data[d]=bg[s]+light;data[d+1]=bg[s+1]+light;data[d+2]=bg[s+2]+light;data[d+3]=255;
         }
       }

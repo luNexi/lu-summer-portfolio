@@ -798,6 +798,7 @@ function attachDrag(item, isFloat){
     item.vx=lerp(item.vx,clamp(dx/dt,-1250,1250),0.55);
     item.vy=lerp(item.vy,clamp(dy/dt,-1250,1250),0.55);
     item.x=nx; item.y=ny;
+    avoidShortcut(item);
     lastX=nx; lastY=ny; lastT=now;
 
     rippleDist+=Math.hypot(dx,dy);
@@ -882,14 +883,40 @@ const miniBalls=miniSpecs.map((spec,idx)=>{
 });
 
 const allBodies=[...floats,...miniBalls];
+const shortcut=$('#scroll-down');
+let shortcutTop,shortcutHalfWidth;
+
+function homePositions(portrait){
+  return portrait
+    ? [[.24,.285],[.19,.73],[.69,.245],[.81,.72],[.50,.71]]
+    : [[.215,.282],[.16,.79],[.76,.248],[.795,.745],[.35,.75]];
+}
+
+// Reserve space for the rotating artwork, wake and hover shadow.
+// The shortcut is anchored to the bottom, so floaters pass above or beside it.
+function avoidShortcut(body){
+  const gap=Math.max(body.size,body.height)*.78+10;
+  const dx=body.x-W/2;
+  const across=shortcutHalfWidth+gap-Math.abs(dx);
+  const above=body.y+gap-shortcutTop;
+  if(across<=0||above<=0)return;
+  if(above<=across || shortcutHalfWidth+gap+body.size*.55+8>W/2){
+    body.y=shortcutTop-gap;
+    if(body.vy>0)body.vy*=-.45;
+  }else{
+    const side=dx<0?-1:1;
+    body.x=W/2+side*(shortcutHalfWidth+gap);
+    if(body.vx*side<0)body.vx*=-.45;
+  }
+}
 
 // Preserve a central band for the greeting. Choose a random destination in each
 // object's swimming area, then ease in and out, also drifting gently sideways.
 function plan(d){
   const portrait=W/H<1.12;
   const top=d.i===0||d.i===2;
-  const minX=portrait?[.18,.18,.62,.62,.40]:[.14,.15,.62,.66,.41];
-  const maxX=portrait?[.31,.33,.78,.82,.60]:[.38,.34,.80,.86,.59];
+  const minX=portrait?[.18,.18,.62,.62,.40]:[.14,.12,.62,.66,.32];
+  const maxX=portrait?[.31,.33,.78,.82,.60]:[.38,.23,.80,.86,.37];
   const x1=Math.max(d.size*.72,W*minX[d.i]);
   const x2=Math.min(W-d.size*.72,W*maxX[d.i]);
   const borderY=H*.5-Math.min(W*(portrait?.104:.058),H*.127)-d.height*.64;
@@ -898,6 +925,11 @@ function plan(d){
   let x=range(x1,x2),y=range(near,far);
   if(d.i===2&&x>.708*W)y=Math.max(y,H*.22);
   if(!top)y=H-y;
+  if(d.kind==='surfboard'){
+    const clearance=d.size*.82+12;
+    if(portrait)y=Math.min(y,shortcutTop-clearance);
+    else x=Math.min(x,W*.5-shortcutHalfWidth-clearance);
+  }
   d.sx=d.x;d.sy=d.y;d.tx=x;d.ty=y;d.elapsed=0;
   d.arc=range(-1,1)*Math.min(d.size*.057,13);
   d.duration=range(4.4,7.3)+Math.hypot(y-d.sy,x-d.sx)/range(29,48);
@@ -935,11 +967,13 @@ function paintMini(b){
 function layout(){
   box=pool.getBoundingClientRect();W=box.width;H=box.height;
   if(!W||!H)return;
+  shortcutTop=shortcut.offsetTop-18;
+  shortcutHalfWidth=shortcut.offsetWidth/2;
   water.resize(W,H);water.draw(0,t);
   const portrait=W/H<1.12;
-  const initial=portrait?[[.24,.285],[.22,.71],[.69,.245],[.79,.73],[.50,.835]]:[[.215,.282],[.225,.772],[.76,.248],[.795,.745],[.505,.775]];
+  const initial=homePositions(portrait);
   const relative=portrait?[.155,.158,.228,.132,.220]:[.076,.078,.108,.068,.118];
-  const limit=[.140,.144,.184,.128,.204];
+  const limit=[.140,.144,.184,.128,portrait?.135:.204];
   floats.forEach((d,i)=>{
     d.size=Math.max(38,Math.min(relative[i]*W,limit[i]*H));
     d.height=d.size*[.678,1.0,1.308,1.03,1.0][i];
@@ -948,7 +982,7 @@ function layout(){
     d.el.style.height=d.height+'px';
     d.x=W*initial[i][0];d.y=H*initial[i][1];
     d.coasting=false;d.grabbed=false;d.vx=0;d.vy=0;
-    plan(d);paint(d);if(d.frozen)focusFloat(d);
+    avoidShortcut(d);plan(d);paint(d);if(d.frozen)focusFloat(d);
   });
   const baseMin=Math.min(W,H);
   miniBalls.forEach(b=>{
@@ -957,6 +991,7 @@ function layout(){
     b.el.style.setProperty('--bsize',s.toFixed(1)+'px');
     const pos=portrait?b.spec.port:b.spec.land;
     b.x=W*pos[0];b.y=H*pos[1];
+    avoidShortcut(b);
     b.vx=range(-12,12);b.vy=range(-12,12);
     paintMini(b);
   });
@@ -1121,7 +1156,7 @@ const bearFloat=floats.find(f=>f.kind==='surfboard')||floats[floats.length-1];
 
 function clearVoyageVisuals(){
   voyage=null;
-  pool.classList.remove('is-voyage-out');
+  pool.classList.remove('is-voyage-out','is-surf-returning');
   floats.forEach(d=>{
     d.voyageTurbo=false;
     d.voyageAngleMix=0;
@@ -1281,7 +1316,7 @@ function prepareReturn(fromBearXRatio){
   if(!W||!H)layout();
   pool.classList.remove('is-voyage-out');
   const portrait=W/H<1.12;
-  const initial=portrait?[[.24,.285],[.22,.71],[.69,.245],[.79,.73],[.50,.835]]:[[.215,.282],[.225,.772],[.76,.248],[.795,.745],[.505,.775]];
+  const initial=homePositions(portrait);
   const bearMargin=bearFloat?bearFloat.size*0.65:110;
   const enterX=clamp((fromBearXRatio??0.50)*W, bearMargin, W-bearMargin);
   const dirs=[[-88,-84,-9],[-104,-40,-12],[86,-86,10],[106,-44,16]];
@@ -1305,6 +1340,7 @@ function prepareReturn(fromBearXRatio){
   });
   // Strictly hide cover bear until directory bear has exited!
   if(bearFloat) bearFloat.el.style.visibility='hidden';
+  pool.classList.add('is-surf-returning');
   voyage={mode:'entering',elapsed:0,envDur:0.74,bearLaunched:false,bearElapsed:0,bearDur:0.64,wakeClock:0.04,landSplash:false,floatsMeta,miniMeta};
   stepVoyage(0);
   floats.forEach(paint);
@@ -1355,6 +1391,7 @@ function tick(now){
       floats.forEach(d=>moveFloat(d,dt));
       miniBalls.forEach(b=>moveMini(b,dt));
       resolveCollisions();
+      allBodies.forEach(avoidShortcut);
     }
     floats.forEach(d=>{
       paint(d);
